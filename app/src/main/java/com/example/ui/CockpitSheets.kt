@@ -1,0 +1,738 @@
+package com.example.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Air
+import androidx.compose.material.icons.filled.BatteryChargingFull
+import androidx.compose.material.icons.filled.BatteryStd
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Explore
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.MyLocation
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Sensors
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.Thermostat
+import androidx.compose.material.icons.filled.WaterDrop
+import androidx.compose.material.icons.filled.WbSunny
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.example.R
+import com.example.model.CitySearchResult
+import com.example.model.CockpitInstrument
+import com.example.model.LightingMode
+import com.example.model.TempUnit
+import com.example.model.WeatherCodeMapper
+import com.example.model.WindUnit
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun InstrumentInspectorSheet(
+  instrument: CockpitInstrument,
+  uiState: CockpitUiState,
+  onDismiss: () -> Unit,
+  onSyncWeather: () -> Unit,
+) {
+  val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+  val isArabic = Locale.getDefault().language == "ar"
+  val weather = uiState.weather
+  val settings = uiState.settings
+  val telemetry = uiState.telemetry
+
+  val (title, primaryReadout, subtitle, icon) =
+    remember(instrument, weather, settings, telemetry, isArabic) {
+      buildInstrumentDetail(instrument, uiState, isArabic)
+    }
+
+  ModalBottomSheet(
+    onDismissRequest = onDismiss,
+    sheetState = sheetState,
+    containerColor = MaterialTheme.colorScheme.surface,
+  ) {
+    Column(
+      modifier =
+        Modifier.fillMaxWidth()
+          .navigationBarsPadding()
+          .padding(horizontal = 24.dp, vertical = 12.dp),
+      verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+      Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+      ) {
+        Icon(
+          imageVector = icon,
+          contentDescription = title,
+          tint = MaterialTheme.colorScheme.primary,
+          modifier = Modifier.size(32.dp),
+        )
+        Column(modifier = Modifier.weight(1f)) {
+          Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+          )
+          Text(
+            text = subtitle,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        }
+        IconButton(
+          onClick = onSyncWeather,
+          modifier = Modifier.testTag("inspector_sync_button"),
+        ) {
+          Icon(
+            imageVector = Icons.Default.Refresh,
+            contentDescription = stringResource(R.string.sync_weather_now),
+            tint = MaterialTheme.colorScheme.secondary,
+          )
+        }
+      }
+
+      Card(
+        colors =
+          CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+        modifier = Modifier.fillMaxWidth(),
+      ) {
+        Text(
+          text = primaryReadout,
+          style = MaterialTheme.typography.headlineSmall,
+          color = MaterialTheme.colorScheme.primary,
+          modifier = Modifier.padding(16.dp),
+        )
+      }
+
+      if (weather != null) {
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+          MetricMiniCard(
+            label = stringResource(R.string.feels_like),
+            value = WeatherCodeMapper.formatTemp(weather.apparentTempC, settings.tempUnit),
+            modifier = Modifier.weight(1f),
+          )
+          Spacer(modifier = Modifier.width(8.dp))
+          MetricMiniCard(
+            label = stringResource(R.string.wind),
+            value = WeatherCodeMapper.formatWind(weather.windSpeedKmh, settings.windUnit),
+            modifier = Modifier.weight(1f),
+          )
+          Spacer(modifier = Modifier.width(8.dp))
+          MetricMiniCard(
+            label = stringResource(R.string.humidity),
+            value = "${weather.humidityPercent}%",
+            modifier = Modifier.weight(1f),
+          )
+        }
+      }
+
+      Spacer(modifier = Modifier.height(8.dp))
+    }
+  }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun WeatherLocationSheet(
+  uiState: CockpitUiState,
+  onDismiss: () -> Unit,
+  onUseCurrentLocation: () -> Unit,
+  onSearchQueryChange: (String) -> Unit,
+  onSelectCity: (CitySearchResult) -> Unit,
+  onSyncNow: () -> Unit,
+) {
+  val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+  var query by remember { mutableStateOf("") }
+  val isArabic = Locale.getDefault().language == "ar"
+  val weather = uiState.weather
+  val settings = uiState.settings
+
+  ModalBottomSheet(
+    onDismissRequest = onDismiss,
+    sheetState = sheetState,
+    containerColor = MaterialTheme.colorScheme.surface,
+  ) {
+    Column(
+      modifier =
+        Modifier.fillMaxWidth()
+          .navigationBarsPadding()
+          .padding(horizontal = 20.dp, vertical = 8.dp),
+      verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+      ) {
+        Row(
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+          Icon(
+            imageVector = Icons.Default.LocationOn,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+          )
+          Text(
+            text = weather?.cityName ?: settings.cityName,
+            style = MaterialTheme.typography.headlineSmall,
+          )
+        }
+        Button(
+          onClick = onUseCurrentLocation,
+          modifier = Modifier.testTag("use_gps_button"),
+        ) {
+          Icon(
+            imageVector = Icons.Default.MyLocation,
+            contentDescription = null,
+            modifier = Modifier.size(18.dp),
+          )
+          Spacer(modifier = Modifier.width(6.dp))
+          Text(text = stringResource(R.string.use_current_location))
+        }
+      }
+
+      if (uiState.weatherError != null) {
+        Text(
+          text = stringResource(R.string.weather_error_offline),
+          style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.error,
+        )
+      }
+
+      if (weather != null) {
+        Card(
+          colors =
+            CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+          modifier = Modifier.fillMaxWidth(),
+        ) {
+          Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.SpaceBetween,
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              Text(
+                text = WeatherCodeMapper.formatTemp(weather.temperatureC, settings.tempUnit),
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.primary,
+              )
+              Text(
+                text = WeatherCodeMapper.readableLabel(weather.weatherCode, isArabic),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.secondary,
+              )
+            }
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+              Text(
+                text = "${stringResource(R.string.pressure)}: ${weather.surfacePressureHpa.toInt()} hPa",
+                style = MaterialTheme.typography.labelSmall,
+              )
+              Text(
+                text = "${stringResource(R.string.wind)}: ${WeatherCodeMapper.formatWind(weather.windSpeedKmh, settings.windUnit)}",
+                style = MaterialTheme.typography.labelSmall,
+              )
+              Text(
+                text = "${stringResource(R.string.humidity)}: ${weather.humidityPercent}%",
+                style = MaterialTheme.typography.labelSmall,
+              )
+            }
+          }
+        }
+
+        if (weather.hourly.isNotEmpty()) {
+          Text(
+            text = stringResource(R.string.hourly_forecast),
+            style = MaterialTheme.typography.titleMedium,
+          )
+          LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(weather.hourly) { item ->
+              val hourLabel = item.timeIso.substringAfter('T').take(5)
+              Card(
+                colors =
+                  CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant
+                  ),
+              ) {
+                Column(
+                  modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                  horizontalAlignment = Alignment.CenterHorizontally,
+                  verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                  Text(text = hourLabel, style = MaterialTheme.typography.labelSmall)
+                  Text(
+                    text = WeatherCodeMapper.formatTemp(item.tempC, settings.tempUnit),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                  )
+                  Text(
+                    text = "${item.precipProb}%",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.secondary,
+                  )
+                }
+              }
+            }
+          }
+        }
+      }
+
+      OutlinedTextField(
+        value = query,
+        onValueChange = {
+          query = it
+          onSearchQueryChange(it)
+        },
+        placeholder = { Text(stringResource(R.string.search_city_hint)) },
+        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+        trailingIcon = {
+          if (uiState.isSearchingCities) {
+            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+          }
+        },
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth().testTag("city_search_input"),
+      )
+
+      if (uiState.searchResults.isNotEmpty()) {
+        LazyColumn(
+          modifier = Modifier.fillMaxWidth().height(180.dp),
+          contentPadding = PaddingValues(vertical = 4.dp),
+          verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+          items(uiState.searchResults) { city ->
+            Card(
+              onClick = { onSelectCity(city) },
+              colors =
+                CardDefaults.cardColors(
+                  containerColor = MaterialTheme.colorScheme.surfaceVariant
+                ),
+              modifier = Modifier.fillMaxWidth().testTag("city_result_card"),
+            ) {
+              Row(
+                modifier = Modifier.fillMaxWidth().padding(14.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+              ) {
+                Text(text = city.displayName, style = MaterialTheme.typography.bodyLarge)
+                Icon(
+                  imageVector = Icons.Default.Check,
+                  contentDescription = null,
+                  tint = MaterialTheme.colorScheme.primary,
+                )
+              }
+            }
+          }
+        }
+      } else if (uiState.hasSearchedCities && !uiState.isSearchingCities && query.length >= 2) {
+        Text(
+          text = stringResource(R.string.no_cities_found),
+          style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+      }
+
+      OutlinedButton(
+        onClick = onSyncNow,
+        enabled = !uiState.isSyncing,
+        modifier = Modifier.fillMaxWidth().testTag("sync_weather_button"),
+      ) {
+        Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+          text =
+            if (uiState.isSyncing) stringResource(R.string.syncing)
+            else stringResource(R.string.sync_weather_now)
+        )
+      }
+      Spacer(modifier = Modifier.height(8.dp))
+    }
+  }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+fun CockpitSettingsSheet(
+  uiState: CockpitUiState,
+  onDismiss: () -> Unit,
+  onTailSignSave: (String) -> Unit,
+  onLightingChange: (LightingMode) -> Unit,
+  onTempUnitChange: (TempUnit) -> Unit,
+  onWindUnitChange: (WindUnit) -> Unit,
+  onClockFormatChange: (Boolean) -> Unit,
+  onMotionSensorsChange: (Boolean) -> Unit,
+) {
+  val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+  val settings = uiState.settings
+  var tailInput by remember(settings.tailSign) { mutableStateOf(settings.tailSign) }
+
+  ModalBottomSheet(
+    onDismissRequest = onDismiss,
+    sheetState = sheetState,
+    containerColor = MaterialTheme.colorScheme.surface,
+  ) {
+    Column(
+      modifier =
+        Modifier.fillMaxWidth()
+          .verticalScroll(rememberScrollState())
+          .navigationBarsPadding()
+          .padding(horizontal = 20.dp, vertical = 10.dp),
+      verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+      Text(
+        text = stringResource(R.string.cockpit_settings),
+        style = MaterialTheme.typography.headlineSmall,
+      )
+
+      // Tail Sign customization
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
+        OutlinedTextField(
+          value = tailInput,
+          onValueChange = { tailInput = it.uppercase().take(8) },
+          label = { Text(stringResource(R.string.tail_sign_label)) },
+          singleLine = true,
+          modifier = Modifier.weight(1f).testTag("tail_sign_input"),
+        )
+        Button(
+          onClick = { onTailSignSave(tailInput) },
+          modifier = Modifier.testTag("tail_sign_save_button"),
+        ) {
+          Icon(Icons.Default.Check, contentDescription = stringResource(R.string.tail_sign_label))
+        }
+      }
+
+      // Lighting Mode
+      Text(
+        text = stringResource(R.string.lighting_mode),
+        style = MaterialTheme.typography.titleMedium,
+      )
+      FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
+        val modes =
+          listOf(
+            LightingMode.AUTO to R.string.lighting_auto,
+            LightingMode.DAY to R.string.lighting_day,
+            LightingMode.NIGHT_GREEN to R.string.lighting_night_green,
+            LightingMode.NIGHT_AMBER to R.string.lighting_night_amber,
+          )
+        modes.forEach { (mode, labelRes) ->
+          FilterChip(
+            selected = settings.lightingMode == mode,
+            onClick = { onLightingChange(mode) },
+            label = { Text(stringResource(labelRes)) },
+            modifier = Modifier.testTag("lighting_chip_${mode.name.lowercase()}"),
+          )
+        }
+      }
+
+      HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+
+      // Temperature & Clock Format
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+      ) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+          Text(
+            text = stringResource(R.string.temp_unit_label),
+            style = MaterialTheme.typography.bodyMedium,
+          )
+          Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(
+              selected = settings.tempUnit == TempUnit.CELSIUS,
+              onClick = { onTempUnitChange(TempUnit.CELSIUS) },
+              label = { Text("°C") },
+              modifier = Modifier.testTag("temp_c_chip"),
+            )
+            FilterChip(
+              selected = settings.tempUnit == TempUnit.FAHRENHEIT,
+              onClick = { onTempUnitChange(TempUnit.FAHRENHEIT) },
+              label = { Text("°F") },
+              modifier = Modifier.testTag("temp_f_chip"),
+            )
+          }
+        }
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+          Text(
+            text = stringResource(R.string.clock_format_label),
+            style = MaterialTheme.typography.bodyMedium,
+          )
+          Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(
+              selected = settings.use24HourClock,
+              onClick = { onClockFormatChange(true) },
+              label = { Text("24H") },
+              modifier = Modifier.testTag("clock_24h_chip"),
+            )
+            FilterChip(
+              selected = !settings.use24HourClock,
+              onClick = { onClockFormatChange(false) },
+              label = { Text("12H") },
+              modifier = Modifier.testTag("clock_12h_chip"),
+            )
+          }
+        }
+      }
+
+      // Wind Unit
+      Text(
+        text = stringResource(R.string.wind_unit_label),
+        style = MaterialTheme.typography.bodyMedium,
+      )
+      Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf(WindUnit.KTS to "KTS", WindUnit.KMH to "KM/H", WindUnit.MPH to "MPH").forEach {
+          (unit, label) ->
+          FilterChip(
+            selected = settings.windUnit == unit,
+            onClick = { onWindUnitChange(unit) },
+            label = { Text(label) },
+            modifier = Modifier.testTag("wind_${unit.name.lowercase()}_chip"),
+          )
+        }
+      }
+
+      HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+
+      // Motion Sensors Toggle
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+      ) {
+        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+          Text(
+            text = stringResource(R.string.motion_sensors_label),
+            style = MaterialTheme.typography.titleMedium,
+          )
+          Text(
+            text = stringResource(R.string.motion_sensors_desc),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        }
+        Switch(
+          checked = settings.enableMotionSensors,
+          onCheckedChange = onMotionSensorsChange,
+          modifier = Modifier.testTag("motion_sensors_switch"),
+        )
+      }
+
+      Spacer(modifier = Modifier.height(8.dp))
+    }
+  }
+}
+
+@Composable
+private fun MetricMiniCard(label: String, value: String, modifier: Modifier = Modifier) {
+  Card(
+    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+    modifier = modifier,
+  ) {
+    Column(
+      modifier = Modifier.padding(12.dp),
+      verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+      Text(
+        text = label,
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+      Text(
+        text = value,
+        style = MaterialTheme.typography.labelLarge,
+        fontWeight = FontWeight.SemiBold,
+      )
+    }
+  }
+}
+
+private data class InstrumentDetailTuple(
+  val title: String,
+  val primary: String,
+  val subtitle: String,
+  val icon: ImageVector,
+)
+
+private fun buildInstrumentDetail(
+  instrument: CockpitInstrument,
+  uiState: CockpitUiState,
+  isArabic: Boolean,
+): InstrumentDetailTuple {
+  val w = uiState.weather
+  val s = uiState.settings
+  val t = uiState.telemetry
+  val now = Date()
+  val timeStr =
+    SimpleDateFormat(if (s.use24HourClock) "HH:mm:ss" else "hh:mm:ss a", Locale.US).format(now)
+  val dateStr = SimpleDateFormat("EEEE, dd MMM yyyy", Locale.getDefault()).format(now)
+
+  return when (instrument) {
+    CockpitInstrument.MANIFOLD_PRESSURE ->
+      InstrumentDetailTuple(
+        title = if (isArabic) "الضغط الجوي (باروميتر)" else "Barometric Pressure",
+        primary =
+          w?.let {
+            "${it.surfacePressureHpa.toInt()} hPa  (${String.format(Locale.US, "%.2f", WeatherCodeMapper.hpaToInHg(it.surfacePressureHpa))} inHg)"
+          } ?: "1013 hPa",
+        subtitle = if (isArabic) "الضغط السطحي المباشر" else "Live Surface Atmospheric Pressure",
+        icon = Icons.Default.Speed,
+      )
+    CockpitInstrument.AIRSPEED_WIND ->
+      InstrumentDetailTuple(
+        title = if (isArabic) "سرعة الرياح والهبات" else "Wind Speed & Gusts",
+        primary =
+          w?.let {
+            "${WeatherCodeMapper.formatWind(it.windSpeedKmh, s.windUnit)} (Gusts ${WeatherCodeMapper.formatWind(it.windGustsKmh, s.windUnit)})"
+          } ?: "--",
+        subtitle = if (isArabic) "مؤشر السرعة الجوية" else "Airspeed Indicator -> Live Wind",
+        icon = Icons.Default.Air,
+      )
+    CockpitInstrument.ATTITUDE_HORIZON ->
+      InstrumentDetailTuple(
+        title = if (isArabic) "الأفق الصناعي وحالة السماء" else "Attitude Horizon & Live Sky",
+        primary =
+          w?.let { WeatherCodeMapper.readableLabel(it.weatherCode, isArabic) }
+            ?: (if (isArabic) "أفق تفاعلي" else "Interactive Horizon"),
+        subtitle =
+          if (isArabic) "الميل: ${t.pitchDeg.toInt()}° | الانحراف: ${t.rollDeg.toInt()}°"
+          else "Pitch ${t.pitchDeg.toInt()}° • Roll ${t.rollDeg.toInt()}°",
+        icon = Icons.Default.WbSunny,
+      )
+    CockpitInstrument.ALTIMETER_TEMP ->
+      InstrumentDetailTuple(
+        title = if (isArabic) "مقياس الحرارة والارتفاع" else "Temperature Altimeter",
+        primary = w?.let { WeatherCodeMapper.formatTemp(it.temperatureC, s.tempUnit) } ?: "--°",
+        subtitle =
+          w?.let {
+            if (isArabic) "المحسوسة ${WeatherCodeMapper.formatTemp(it.apparentTempC, s.tempUnit)}"
+            else "Feels like ${WeatherCodeMapper.formatTemp(it.apparentTempC, s.tempUnit)}"
+          } ?: "",
+        icon = Icons.Default.Thermostat,
+      )
+    CockpitInstrument.ROTOR_RPM,
+    CockpitInstrument.QUARTZ_CHRONOMETER,
+    CockpitInstrument.HOBBS_METER ->
+      InstrumentDetailTuple(
+        title = if (isArabic) "ساعة الكوارتز والتاريخ" else "Quartz Chronometer & Date",
+        primary = timeStr,
+        subtitle = dateStr,
+        icon = Icons.Default.Schedule,
+      )
+    CockpitInstrument.HEADING_COMPASS ->
+      InstrumentDetailTuple(
+        title = if (isArabic) "البوصلة واتجاه الرياح" else "Compass Heading & Wind Bearing",
+        primary = "${t.azimuthDeg.toInt()}° HDG",
+        subtitle =
+          w?.let {
+            if (isArabic) "اتجاه الرياح: ${it.windDirectionDeg}°"
+            else "Wind direction: ${it.windDirectionDeg}°"
+          } ?: "",
+        icon = Icons.Default.Explore,
+      )
+    CockpitInstrument.VSI_HUMIDITY,
+    CockpitInstrument.FUEL_PRESS_PRECIP ->
+      InstrumentDetailTuple(
+        title = if (isArabic) "الرطوبة وفرصة الأمطار" else "Humidity & Precipitation",
+        primary = w?.let { "${it.humidityPercent}% RH • ${it.precipProbPercent}% Rain" } ?: "--%",
+        subtitle = if (isArabic) "قياسات الرطوبة والهطول" else "Atmospheric Moisture",
+        icon = Icons.Default.WaterDrop,
+      )
+    CockpitInstrument.FUEL_BATTERY,
+    CockpitInstrument.AMP_CHARGING ->
+      InstrumentDetailTuple(
+        title = if (isArabic) "مستوى البطارية والطاقة" else "Battery & Power Bus",
+        primary = "${t.batteryPercent}%",
+        subtitle =
+          if (t.isCharging) (if (isArabic) "قيد الشحن الآن" else "Charging active")
+          else (if (isArabic) "يعمل على البطارية" else "Running on battery"),
+        icon = if (t.isCharging) Icons.Default.BatteryChargingFull else Icons.Default.BatteryStd,
+      )
+    CockpitInstrument.TURN_COORDINATOR,
+    CockpitInstrument.VOR_FORECAST,
+    CockpitInstrument.RED_PLACARD,
+    CockpitInstrument.CYL_TEMP_FEELS,
+    CockpitInstrument.OIL_PRESS_GUSTS,
+    CockpitInstrument.OIL_TEMP_UV ->
+      InstrumentDetailTuple(
+        title = w?.cityName ?: s.cityName,
+        primary =
+          w?.let {
+            "${WeatherCodeMapper.formatTemp(it.temperatureC, s.tempUnit)} • ${WeatherCodeMapper.readableLabel(it.weatherCode, isArabic)}"
+          } ?: "--",
+        subtitle =
+          w?.let {
+            "UV ${String.format(Locale.US, "%.1f", it.uvIndex)} • ${if (isArabic) "الغيوم" else "Clouds"} ${it.cloudCoverPercent}%"
+          } ?: "",
+        icon = Icons.Default.Sensors,
+      )
+    CockpitInstrument.LIGHT_SWITCH ->
+      InstrumentDetailTuple(
+        title = if (isArabic) "إضاءة لوحة العدادات" else "Panel Backlighting",
+        primary = s.lightingMode.name,
+        subtitle = if (isArabic) "تبديل الإضاءة النهارية والليلية" else "Day / NVG / Amber Glow",
+        icon = Icons.Default.WbSunny,
+      )
+  }
+}
