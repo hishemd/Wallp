@@ -70,15 +70,28 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.R
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Slider
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.nativeCanvas
+import com.example.model.AvionicsAccent
 import com.example.model.CitySearchResult
 import com.example.model.CockpitInstrument
+import com.example.model.FcuDisplayMode
 import com.example.model.LightingMode
+import com.example.model.NdRangeMode
 import com.example.model.TempUnit
 import com.example.model.WeatherCodeMapper
 import com.example.model.WindUnit
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.roundToInt
 
 private val QUICK_HUBS =
   listOf(
@@ -90,7 +103,7 @@ private val QUICK_HUBS =
     CitySearchResult("New York", "USA", null, 40.7128, -74.0060),
   )
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun InstrumentInspectorSheet(
   instrument: CockpitInstrument,
@@ -99,6 +112,8 @@ fun InstrumentInspectorSheet(
   onDismiss: () -> Unit,
   onSyncWeather: () -> Unit,
   onOpenWeatherSheet: () -> Unit,
+  onCompassHeadingUpChange: (Boolean) -> Unit,
+  onNdRangeChange: (NdRangeMode) -> Unit,
   onToggleStopwatch: () -> Unit,
   onResetStopwatch: () -> Unit,
   onToggleChronoMode: () -> Unit,
@@ -235,6 +250,17 @@ fun InstrumentInspectorSheet(
             }
           }
         }
+      }
+
+      if (instrument == CockpitInstrument.HEADING_COMPASS) {
+        LiveCompassCard(
+          azimuthDeg = if (settings.enableMotionSensors) telemetry.azimuthDeg else 0f,
+          windDirectionDeg = weather?.windDirectionDeg ?: 315,
+          headingUp = settings.compassHeadingUp,
+          ndRange = settings.ndRangeMode,
+          onHeadingUpChange = onCompassHeadingUpChange,
+          onNdRangeChange = onNdRangeChange,
+        )
       }
 
       if (instrument == CockpitInstrument.ATTITUDE_HORIZON) {
@@ -586,11 +612,20 @@ fun CockpitSettingsSheet(
   onDismiss: () -> Unit,
   onTailSignSave: (String) -> Unit,
   onLightingChange: (LightingMode) -> Unit,
+  onAvionicsAccentChange: (AvionicsAccent) -> Unit,
+  onFcuDisplayModeChange: (FcuDisplayMode) -> Unit,
+  onNdRangeChange: (NdRangeMode) -> Unit,
+  onCompassHeadingUpChange: (Boolean) -> Unit,
   onTempUnitChange: (TempUnit) -> Unit,
   onWindUnitChange: (WindUnit) -> Unit,
   onClockFormatChange: (Boolean) -> Unit,
+  onShowClockSecondsChange: (Boolean) -> Unit,
   onMotionSensorsChange: (Boolean) -> Unit,
   onParallaxChange: (Boolean) -> Unit,
+  onParallaxIntensityChange: (Float) -> Unit,
+  onGlassGlareChange: (Boolean) -> Unit,
+  onScanlinesChange: (Boolean) -> Unit,
+  onDisplayBrightnessChange: (Float) -> Unit,
   onCalibrateHorizon: () -> Unit,
   onResetHorizon: () -> Unit,
 ) {
@@ -616,6 +651,7 @@ fun CockpitSettingsSheet(
         style = MaterialTheme.typography.headlineSmall,
       )
 
+      // 1. Aircraft Callsign
       Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -636,6 +672,39 @@ fun CockpitSettingsSheet(
         }
       }
 
+      // 2. Avionics OLED Theme
+      Text(
+        text = stringResource(R.string.avionics_accent_label),
+        style = MaterialTheme.typography.titleMedium,
+      )
+      FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
+        val accents =
+          listOf(
+            Triple(AvionicsAccent.AIRBUS_CLASSIC, R.string.accent_airbus, Color(0xFF22E562)),
+            Triple(AvionicsAccent.EMERALD_HUD, R.string.accent_emerald, Color(0xFF34F884)),
+            Triple(AvionicsAccent.SOLAR_AMBER, R.string.accent_amber, Color(0xFFFFBA30)),
+            Triple(AvionicsAccent.CYBER_CYAN, R.string.accent_cyan, Color(0xFF30E0FF)),
+            Triple(AvionicsAccent.CRIMSON_TAC, R.string.accent_crimson, Color(0xFFFF5C5C)),
+          )
+        accents.forEach { (accent, labelRes, dotColor) ->
+          FilterChip(
+            selected = settings.avionicsAccent == accent,
+            onClick = { onAvionicsAccentChange(accent) },
+            leadingIcon = {
+              Spacer(
+                modifier = Modifier.size(10.dp).clip(CircleShape).background(dotColor)
+              )
+            },
+            label = { Text(stringResource(labelRes)) },
+            modifier = Modifier.testTag("accent_chip_${accent.name.lowercase()}"),
+          )
+        }
+      }
+
+      // 3. Lighting Mode
       Text(
         text = stringResource(R.string.lighting_mode),
         style = MaterialTheme.typography.titleMedium,
@@ -664,6 +733,157 @@ fun CockpitSettingsSheet(
 
       HorizontalDivider(color = MaterialTheme.colorScheme.outline)
 
+      // 4. Compass, Radar & FCU Windows
+      Text(
+        text = stringResource(R.string.compass_radar_section),
+        style = MaterialTheme.typography.titleMedium,
+      )
+      Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+          text = stringResource(R.string.compass_mode_label),
+          style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          FilterChip(
+            selected = settings.compassHeadingUp,
+            onClick = { onCompassHeadingUpChange(true) },
+            label = { Text(stringResource(R.string.compass_heading_up)) },
+            modifier = Modifier.testTag("compass_heading_up_chip"),
+          )
+          FilterChip(
+            selected = !settings.compassHeadingUp,
+            onClick = { onCompassHeadingUpChange(false) },
+            label = { Text(stringResource(R.string.compass_north_up)) },
+            modifier = Modifier.testTag("compass_north_up_chip"),
+          )
+        }
+      }
+
+      Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+          text = stringResource(R.string.radar_range_label),
+          style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          NdRangeMode.entries.forEach { range ->
+            FilterChip(
+              selected = settings.ndRangeMode == range,
+              onClick = { onNdRangeChange(range) },
+              label = { Text("${range.outerLabel} NM") },
+              modifier = Modifier.testTag("radar_range_${range.outerLabel}"),
+            )
+          }
+        }
+      }
+
+      Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+          text = stringResource(R.string.fcu_mode_label),
+          style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        FlowRow(
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+          verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+          val fcuModes =
+            listOf(
+              FcuDisplayMode.FLIGHT_WX to R.string.fcu_flight_wx,
+              FcuDisplayMode.COMPASS_ENV to R.string.fcu_compass_env,
+              FcuDisplayMode.TELEMETRY to R.string.fcu_telemetry,
+            )
+          fcuModes.forEach { (mode, labelRes) ->
+            FilterChip(
+              selected = settings.fcuDisplayMode == mode,
+              onClick = { onFcuDisplayModeChange(mode) },
+              label = { Text(stringResource(labelRes)) },
+              modifier = Modifier.testTag("fcu_mode_${mode.name.lowercase()}"),
+            )
+          }
+        }
+      }
+
+      HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+
+      // 5. OLED Glass & Realism
+      Text(
+        text = stringResource(R.string.oled_realism_section),
+        style = MaterialTheme.typography.titleMedium,
+      )
+      Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+          Text(
+            text = stringResource(R.string.display_brightness_label),
+            style = MaterialTheme.typography.bodyMedium,
+          )
+          Text(
+            text = "${(settings.displayBrightness * 100).roundToInt()}%",
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary,
+          )
+        }
+        Slider(
+          value = settings.displayBrightness,
+          onValueChange = onDisplayBrightnessChange,
+          valueRange = 0.65f..1.30f,
+          modifier = Modifier.testTag("brightness_slider"),
+        )
+      }
+
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+      ) {
+        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+          Text(
+            text = stringResource(R.string.glass_glare_label),
+            style = MaterialTheme.typography.titleMedium,
+          )
+          Text(
+            text = stringResource(R.string.glass_glare_desc),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        }
+        Switch(
+          checked = settings.enableGlassGlare,
+          onCheckedChange = onGlassGlareChange,
+          modifier = Modifier.testTag("glass_glare_switch"),
+        )
+      }
+
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+      ) {
+        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+          Text(
+            text = stringResource(R.string.scanlines_label),
+            style = MaterialTheme.typography.titleMedium,
+          )
+          Text(
+            text = stringResource(R.string.scanlines_desc),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        }
+        Switch(
+          checked = settings.enableScanlines,
+          onCheckedChange = onScanlinesChange,
+          modifier = Modifier.testTag("scanlines_switch"),
+        )
+      }
+
+      HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+
+      // 6. Units & Clock
       Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -710,6 +930,29 @@ fun CockpitSettingsSheet(
         }
       }
 
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+      ) {
+        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+          Text(
+            text = stringResource(R.string.show_seconds_label),
+            style = MaterialTheme.typography.titleMedium,
+          )
+          Text(
+            text = stringResource(R.string.show_seconds_desc),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        }
+        Switch(
+          checked = settings.showClockSeconds,
+          onCheckedChange = onShowClockSecondsChange,
+          modifier = Modifier.testTag("show_seconds_switch"),
+        )
+      }
+
       Text(
         text = stringResource(R.string.wind_unit_label),
         style = MaterialTheme.typography.bodyMedium,
@@ -728,6 +971,7 @@ fun CockpitSettingsSheet(
 
       HorizontalDivider(color = MaterialTheme.colorScheme.outline)
 
+      // 7. Motion Sensors & 3D Parallax
       Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -774,6 +1018,31 @@ fun CockpitSettingsSheet(
         )
       }
 
+      if (settings.enableParallax) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+          ) {
+            Text(
+              text = stringResource(R.string.parallax_intensity_label),
+              style = MaterialTheme.typography.bodyMedium,
+            )
+            Text(
+              text = "${String.format(Locale.US, "%.1f", settings.parallaxIntensity)}x",
+              style = MaterialTheme.typography.labelLarge,
+              color = MaterialTheme.colorScheme.secondary,
+            )
+          }
+          Slider(
+            value = settings.parallaxIntensity,
+            onValueChange = onParallaxIntensityChange,
+            valueRange = 0.4f..2.0f,
+            modifier = Modifier.testTag("parallax_slider"),
+          )
+        }
+      }
+
       Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -793,6 +1062,127 @@ fun CockpitSettingsSheet(
       }
 
       Spacer(modifier = Modifier.height(8.dp))
+    }
+  }
+}
+
+@Composable
+private fun LiveCompassCard(
+  azimuthDeg: Float,
+  windDirectionDeg: Int,
+  headingUp: Boolean,
+  ndRange: NdRangeMode,
+  onHeadingUpChange: (Boolean) -> Unit,
+  onNdRangeChange: (NdRangeMode) -> Unit,
+) {
+  val normDeg = ((azimuthDeg % 360f) + 360f) % 360f
+  val primaryColor = MaterialTheme.colorScheme.primary
+  val secondaryColor = MaterialTheme.colorScheme.secondary
+  val tertiaryColor = MaterialTheme.colorScheme.tertiary
+  val errorColor = MaterialTheme.colorScheme.error
+
+  Card(
+    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+    modifier = Modifier.fillMaxWidth(),
+  ) {
+    Column(
+      modifier = Modifier.fillMaxWidth().padding(14.dp),
+      horizontalAlignment = Alignment.CenterHorizontally,
+      verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+      Canvas(modifier = Modifier.size(144.dp)) {
+        val cx = size.width / 2f
+        val cy = size.height / 2f
+        val r = size.minDimension * 0.42f
+
+        drawCircle(
+          color = Color(0xFF070C14),
+          radius = r,
+          center = Offset(cx, cy),
+        )
+        drawCircle(
+          color = secondaryColor.copy(alpha = 0.4f),
+          radius = r * 0.65f,
+          center = Offset(cx, cy),
+          style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.5f),
+        )
+
+        val roseAngle = if (headingUp) -normDeg else 0f
+        rotate(degrees = roseAngle, pivot = Offset(cx, cy)) {
+          for (deg in 0 until 360 step 10) {
+            val isMajor = deg % 30 == 0
+            val tickLen = if (isMajor) r * 0.16f else r * 0.09f
+            rotate(degrees = deg.toFloat(), pivot = Offset(cx, cy)) {
+              drawLine(
+                color = if (deg == 0) errorColor else Color.White.copy(alpha = if (isMajor) 0.9f else 0.5f),
+                start = Offset(cx, cy - r),
+                end = Offset(cx, cy - r + tickLen),
+                strokeWidth = if (isMajor) 3f else 1.5f,
+              )
+            }
+          }
+          // North marker dot
+          drawCircle(
+            color = errorColor,
+            radius = 5f,
+            center = Offset(cx, cy - r - 10f),
+          )
+          // Wind direction marker
+          rotate(degrees = windDirectionDeg.toFloat(), pivot = Offset(cx, cy)) {
+            drawCircle(
+              color = secondaryColor,
+              radius = 5f,
+              center = Offset(cx, cy - r * 0.78f),
+            )
+          }
+        }
+
+        // Heading pointer needle
+        val needleAngle = if (headingUp) 0f else normDeg
+        rotate(degrees = needleAngle, pivot = Offset(cx, cy)) {
+          drawLine(
+            color = primaryColor,
+            start = Offset(cx, cy + r * 0.35f),
+            end = Offset(cx, cy - r * 0.78f),
+            strokeWidth = 4f,
+          )
+          drawCircle(color = tertiaryColor, radius = 6f, center = Offset(cx, cy))
+        }
+
+        drawContext.canvas.nativeCanvas.apply {
+          val p =
+            android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+              color = android.graphics.Color.WHITE
+              textSize = r * 0.28f
+              textAlign = android.graphics.Paint.Align.CENTER
+              isFakeBoldText = true
+            }
+          drawText("${normDeg.roundToInt()}°", cx, cy + r * 0.42f, p)
+        }
+      }
+
+      Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilterChip(
+          selected = headingUp,
+          onClick = { onHeadingUpChange(true) },
+          label = { Text(stringResource(R.string.compass_heading_up)) },
+        )
+        FilterChip(
+          selected = !headingUp,
+          onClick = { onHeadingUpChange(false) },
+          label = { Text(stringResource(R.string.compass_north_up)) },
+        )
+      }
+
+      Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        NdRangeMode.entries.forEach { range ->
+          FilterChip(
+            selected = ndRange == range,
+            onClick = { onNdRangeChange(range) },
+            label = { Text("${range.outerLabel}NM") },
+          )
+        }
+      }
     }
   }
 }

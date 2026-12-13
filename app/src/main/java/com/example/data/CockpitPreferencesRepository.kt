@@ -10,8 +10,11 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.example.model.AvionicsAccent
 import com.example.model.CockpitSettings
+import com.example.model.FcuDisplayMode
 import com.example.model.LightingMode
+import com.example.model.NdRangeMode
 import com.example.model.TempUnit
 import com.example.model.WeatherData
 import com.example.model.WindUnit
@@ -37,11 +40,20 @@ class CockpitPreferencesRepository(context: Context) {
     val LONGITUDE = doublePreferencesKey("longitude")
     val USE_GPS = booleanPreferencesKey("use_gps")
     val LIGHTING_MODE = stringPreferencesKey("lighting_mode")
+    val AVIONICS_ACCENT = stringPreferencesKey("avionics_accent")
+    val FCU_DISPLAY_MODE = stringPreferencesKey("fcu_display_mode")
+    val ND_RANGE_MODE = stringPreferencesKey("nd_range_mode")
+    val COMPASS_HEADING_UP = booleanPreferencesKey("compass_heading_up")
     val TEMP_UNIT = stringPreferencesKey("temp_unit")
     val WIND_UNIT = stringPreferencesKey("wind_unit")
     val USE_24H = booleanPreferencesKey("use_24h")
+    val SHOW_CLOCK_SECONDS = booleanPreferencesKey("show_clock_seconds")
     val ENABLE_MOTION = booleanPreferencesKey("enable_motion")
     val ENABLE_PARALLAX = booleanPreferencesKey("enable_parallax")
+    val PARALLAX_INTENSITY = floatPreferencesKey("parallax_intensity")
+    val ENABLE_GLASS_GLARE = booleanPreferencesKey("enable_glass_glare")
+    val ENABLE_SCANLINES = booleanPreferencesKey("enable_scanlines")
+    val DISPLAY_BRIGHTNESS = floatPreferencesKey("display_brightness")
     val PANEL_LIGHT_ON = booleanPreferencesKey("panel_light_on")
     val PITCH_ZERO = floatPreferencesKey("pitch_zero")
     val ROLL_ZERO = floatPreferencesKey("roll_zero")
@@ -65,6 +77,18 @@ class CockpitPreferencesRepository(context: Context) {
           lightingMode =
             prefs[Keys.LIGHTING_MODE]?.let { runCatching { LightingMode.valueOf(it) }.getOrNull() }
               ?: LightingMode.AUTO,
+          avionicsAccent =
+            prefs[Keys.AVIONICS_ACCENT]?.let {
+              runCatching { AvionicsAccent.valueOf(it) }.getOrNull()
+            } ?: AvionicsAccent.AIRBUS_CLASSIC,
+          fcuDisplayMode =
+            prefs[Keys.FCU_DISPLAY_MODE]?.let {
+              runCatching { FcuDisplayMode.valueOf(it) }.getOrNull()
+            } ?: FcuDisplayMode.FLIGHT_WX,
+          ndRangeMode =
+            prefs[Keys.ND_RANGE_MODE]?.let { runCatching { NdRangeMode.valueOf(it) }.getOrNull() }
+              ?: NdRangeMode.NM_80,
+          compassHeadingUp = prefs[Keys.COMPASS_HEADING_UP] ?: true,
           tempUnit =
             prefs[Keys.TEMP_UNIT]?.let { runCatching { TempUnit.valueOf(it) }.getOrNull() }
               ?: TempUnit.CELSIUS,
@@ -72,8 +96,13 @@ class CockpitPreferencesRepository(context: Context) {
             prefs[Keys.WIND_UNIT]?.let { runCatching { WindUnit.valueOf(it) }.getOrNull() }
               ?: WindUnit.KTS,
           use24HourClock = prefs[Keys.USE_24H] ?: true,
+          showClockSeconds = prefs[Keys.SHOW_CLOCK_SECONDS] ?: true,
           enableMotionSensors = prefs[Keys.ENABLE_MOTION] ?: true,
           enableParallax = prefs[Keys.ENABLE_PARALLAX] ?: true,
+          parallaxIntensity = (prefs[Keys.PARALLAX_INTENSITY] ?: 1.0f).coerceIn(0.4f, 2.0f),
+          enableGlassGlare = prefs[Keys.ENABLE_GLASS_GLARE] ?: true,
+          enableScanlines = prefs[Keys.ENABLE_SCANLINES] ?: true,
+          displayBrightness = (prefs[Keys.DISPLAY_BRIGHTNESS] ?: 1.0f).coerceIn(0.6f, 1.3f),
           panelLightSwitchOn = prefs[Keys.PANEL_LIGHT_ON] ?: false,
           pitchZeroDeg = prefs[Keys.PITCH_ZERO] ?: 0f,
           rollZeroDeg = prefs[Keys.ROLL_ZERO] ?: 0f,
@@ -188,6 +217,42 @@ class CockpitPreferencesRepository(context: Context) {
       prefs[Keys.SW_START_MS] = 0L
       prefs[Keys.SW_ACCUM_MS] = 0L
     }
+  }
+
+  suspend fun updateAvionicsAccent(accent: AvionicsAccent) {
+    dataStore.edit { prefs -> prefs[Keys.AVIONICS_ACCENT] = accent.name }
+  }
+
+  suspend fun updateFcuDisplayMode(mode: FcuDisplayMode) {
+    dataStore.edit { prefs -> prefs[Keys.FCU_DISPLAY_MODE] = mode.name }
+  }
+
+  suspend fun updateNdRangeMode(range: NdRangeMode) {
+    dataStore.edit { prefs -> prefs[Keys.ND_RANGE_MODE] = range.name }
+  }
+
+  suspend fun updateCompassHeadingUp(headingUp: Boolean) {
+    dataStore.edit { prefs -> prefs[Keys.COMPASS_HEADING_UP] = headingUp }
+  }
+
+  suspend fun updateShowClockSeconds(showSeconds: Boolean) {
+    dataStore.edit { prefs -> prefs[Keys.SHOW_CLOCK_SECONDS] = showSeconds }
+  }
+
+  suspend fun updateParallaxIntensity(intensity: Float) {
+    dataStore.edit { prefs -> prefs[Keys.PARALLAX_INTENSITY] = intensity.coerceIn(0.4f, 2.0f) }
+  }
+
+  suspend fun updateGlassGlare(enabled: Boolean) {
+    dataStore.edit { prefs -> prefs[Keys.ENABLE_GLASS_GLARE] = enabled }
+  }
+
+  suspend fun updateScanlines(enabled: Boolean) {
+    dataStore.edit { prefs -> prefs[Keys.ENABLE_SCANLINES] = enabled }
+  }
+
+  suspend fun updateDisplayBrightness(brightness: Float) {
+    dataStore.edit { prefs -> prefs[Keys.DISPLAY_BRIGHTNESS] = brightness.coerceIn(0.6f, 1.3f) }
   }
 
   suspend fun toggleChronoDisplayMode() {

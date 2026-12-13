@@ -17,6 +17,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -42,6 +43,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Brightness6
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.FullscreenExit
 import androidx.compose.material.icons.filled.LocationOn
@@ -65,6 +67,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
@@ -79,6 +83,7 @@ import com.example.cockpit.CockpitGeometry
 import com.example.cockpit.CockpitLayout
 import com.example.cockpit.CockpitRenderer
 import com.example.model.CockpitInstrument
+import com.example.model.WeatherCodeMapper
 import com.example.ui.CockpitSettingsSheet
 import com.example.ui.CockpitUiState
 import com.example.ui.CockpitViewModel
@@ -87,6 +92,7 @@ import com.example.ui.WeatherLocationSheet
 import com.example.ui.theme.MyApplicationTheme
 import com.example.wallpaper.CockpitWallpaperService
 import kotlinx.coroutines.delay
+import kotlin.math.roundToInt
 
 class MainActivity : ComponentActivity() {
   private val viewModel: CockpitViewModel by viewModels()
@@ -160,6 +166,17 @@ fun AeroDeckScreen(uiState: CockpitUiState, viewModel: CockpitViewModel) {
               onInstrumentTap = handleCanvasTap,
               modifier = Modifier.fillMaxSize(),
             )
+            androidx.compose.animation.AnimatedVisibility(
+              visible = !zenPreview,
+              enter = fadeIn(),
+              exit = fadeOut(),
+              modifier = Modifier.align(Alignment.TopStart).statusBarsPadding().padding(12.dp),
+            ) {
+              TopCompassHudPill(
+                uiState = uiState,
+                onClick = { viewModel.selectInstrument(CockpitInstrument.HEADING_COMPASS) },
+              )
+            }
             ZenToggleButton(
               zenPreview = zenPreview,
               onToggle = { zenPreview = !zenPreview },
@@ -197,6 +214,17 @@ fun AeroDeckScreen(uiState: CockpitUiState, viewModel: CockpitViewModel) {
                 onInstrumentTap = handleCanvasTap,
                 modifier = Modifier.fillMaxSize(),
               )
+              androidx.compose.animation.AnimatedVisibility(
+                visible = !zenPreview,
+                enter = fadeIn(),
+                exit = fadeOut(),
+                modifier = Modifier.align(Alignment.TopStart).statusBarsPadding().padding(10.dp),
+              ) {
+                TopCompassHudPill(
+                  uiState = uiState,
+                  onClick = { viewModel.selectInstrument(CockpitInstrument.HEADING_COMPASS) },
+                )
+              }
               ZenToggleButton(
                 zenPreview = zenPreview,
                 onToggle = { zenPreview = !zenPreview },
@@ -217,7 +245,14 @@ fun AeroDeckScreen(uiState: CockpitUiState, viewModel: CockpitViewModel) {
                 onOpenSettings = { showSettingsSheet = true },
                 modifier =
                   Modifier.fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.surface)
+                    .background(
+                      Brush.verticalGradient(
+                        listOf(
+                          MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                          MaterialTheme.colorScheme.background,
+                        )
+                      )
+                    )
                     .navigationBarsPadding()
                     .padding(horizontal = 16.dp, vertical = 12.dp),
               )
@@ -239,6 +274,8 @@ fun AeroDeckScreen(uiState: CockpitUiState, viewModel: CockpitViewModel) {
         viewModel.selectInstrument(null)
         showWeatherSheet = true
       },
+      onCompassHeadingUpChange = { viewModel.updateCompassHeadingUp(it) },
+      onNdRangeChange = { viewModel.updateNdRangeMode(it) },
       onToggleStopwatch = { viewModel.toggleStopwatchRunPause() },
       onResetStopwatch = { viewModel.resetStopwatch() },
       onToggleChronoMode = { viewModel.toggleChronoDisplayMode() },
@@ -273,14 +310,75 @@ fun AeroDeckScreen(uiState: CockpitUiState, viewModel: CockpitViewModel) {
       onDismiss = { showSettingsSheet = false },
       onTailSignSave = { viewModel.updateTailSign(it) },
       onLightingChange = { viewModel.updateLightingMode(it) },
+      onAvionicsAccentChange = { viewModel.updateAvionicsAccent(it) },
+      onFcuDisplayModeChange = { viewModel.updateFcuDisplayMode(it) },
+      onNdRangeChange = { viewModel.updateNdRangeMode(it) },
+      onCompassHeadingUpChange = { viewModel.updateCompassHeadingUp(it) },
       onTempUnitChange = { viewModel.updateTempUnit(it) },
       onWindUnitChange = { viewModel.updateWindUnit(it) },
       onClockFormatChange = { viewModel.updateUse24Hour(it) },
+      onShowClockSecondsChange = { viewModel.updateShowClockSeconds(it) },
       onMotionSensorsChange = { viewModel.updateMotionSensors(it) },
       onParallaxChange = { viewModel.updateParallax(it) },
+      onParallaxIntensityChange = { viewModel.updateParallaxIntensity(it) },
+      onGlassGlareChange = { viewModel.updateGlassGlare(it) },
+      onScanlinesChange = { viewModel.updateScanlines(it) },
+      onDisplayBrightnessChange = { viewModel.updateDisplayBrightness(it) },
       onCalibrateHorizon = { viewModel.calibrateHorizonLevel() },
       onResetHorizon = { viewModel.resetHorizonCalibration() },
     )
+  }
+}
+
+@Composable
+private fun TopCompassHudPill(
+  uiState: CockpitUiState,
+  onClick: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  val hdg =
+    if (uiState.settings.enableMotionSensors)
+      ((uiState.telemetry.azimuthDeg % 360f) + 360f) % 360f
+    else 0f
+  val hdgInt = hdg.roundToInt() % 360
+  val card = WeatherCodeMapper.cardinalDirection(hdgInt)
+  val temp =
+    uiState.weather?.let {
+      WeatherCodeMapper.formatTemp(it.temperatureC, uiState.settings.tempUnit)
+    } ?: "--°"
+  val city = (uiState.weather?.cityName ?: uiState.settings.cityName).uppercase().take(10)
+
+  Surface(
+    onClick = onClick,
+    shape = RoundedCornerShape(24.dp),
+    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.80f),
+    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.85f)),
+    modifier = modifier.height(48.dp).testTag("top_compass_hud_pill"),
+  ) {
+    Row(
+      modifier = Modifier.padding(horizontal = 14.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+      Icon(
+        imageVector = Icons.Default.Explore,
+        contentDescription = null,
+        tint = MaterialTheme.colorScheme.tertiary,
+        modifier = Modifier.size(18.dp).rotate(-hdg),
+      )
+      Text(
+        text = "${hdgInt.toString().padStart(3, '0')}° $card",
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.primary,
+      )
+      Text(
+        text = "• $temp • $city",
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurface,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+      )
+    }
   }
 }
 

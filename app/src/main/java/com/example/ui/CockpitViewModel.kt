@@ -8,11 +8,14 @@ import androidx.lifecycle.viewModelScope
 import com.example.data.CockpitPreferencesRepository
 import com.example.data.TelemetryMonitor
 import com.example.data.WeatherRepository
+import com.example.model.AvionicsAccent
 import com.example.model.CitySearchResult
 import com.example.model.CockpitInstrument
 import com.example.model.CockpitSettings
 import com.example.model.DeviceTelemetry
+import com.example.model.FcuDisplayMode
 import com.example.model.LightingMode
+import com.example.model.NdRangeMode
 import com.example.model.TempUnit
 import com.example.model.WeatherData
 import com.example.model.WindUnit
@@ -281,6 +284,42 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
 
   fun toggleChronoDisplayMode() {
     viewModelScope.launch { prefsRepo.toggleChronoDisplayMode() }
+  }
+
+  fun updateAvionicsAccent(accent: AvionicsAccent) {
+    viewModelScope.launch { prefsRepo.updateAvionicsAccent(accent) }
+  }
+
+  fun updateFcuDisplayMode(mode: FcuDisplayMode) {
+    viewModelScope.launch { prefsRepo.updateFcuDisplayMode(mode) }
+  }
+
+  fun updateNdRangeMode(range: NdRangeMode) {
+    viewModelScope.launch { prefsRepo.updateNdRangeMode(range) }
+  }
+
+  fun updateCompassHeadingUp(headingUp: Boolean) {
+    viewModelScope.launch { prefsRepo.updateCompassHeadingUp(headingUp) }
+  }
+
+  fun updateShowClockSeconds(showSeconds: Boolean) {
+    viewModelScope.launch { prefsRepo.updateShowClockSeconds(showSeconds) }
+  }
+
+  fun updateParallaxIntensity(intensity: Float) {
+    viewModelScope.launch { prefsRepo.updateParallaxIntensity(intensity) }
+  }
+
+  fun updateGlassGlare(enabled: Boolean) {
+    viewModelScope.launch { prefsRepo.updateGlassGlare(enabled) }
+  }
+
+  fun updateScanlines(enabled: Boolean) {
+    viewModelScope.launch { prefsRepo.updateScanlines(enabled) }
+  }
+
+  fun updateDisplayBrightness(brightness: Float) {
+    viewModelScope.launch { prefsRepo.updateDisplayBrightness(brightness) }
   }
 
   fun selectInstrument(instrument: CockpitInstrument?) {

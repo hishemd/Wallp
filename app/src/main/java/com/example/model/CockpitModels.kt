@@ -32,6 +32,27 @@ enum class WeatherConditionKind {
   THUNDERSTORM,
 }
 
+enum class AvionicsAccent {
+  AIRBUS_CLASSIC,
+  EMERALD_HUD,
+  SOLAR_AMBER,
+  CYBER_CYAN,
+  CRIMSON_TAC,
+}
+
+enum class FcuDisplayMode {
+  FLIGHT_WX,
+  COMPASS_ENV,
+  TELEMETRY,
+}
+
+enum class NdRangeMode(val innerLabel: String, val outerLabel: String) {
+  NM_20("10", "20"),
+  NM_40("20", "40"),
+  NM_80("40", "80"),
+  NM_160("80", "160"),
+}
+
 data class CockpitSettings(
   val tailSign: String = "A320",
   val cityName: String = "Riyadh",
@@ -39,11 +60,20 @@ data class CockpitSettings(
   val longitude: Double = 46.6753,
   val useGps: Boolean = true,
   val lightingMode: LightingMode = LightingMode.AUTO,
+  val avionicsAccent: AvionicsAccent = AvionicsAccent.AIRBUS_CLASSIC,
+  val fcuDisplayMode: FcuDisplayMode = FcuDisplayMode.FLIGHT_WX,
+  val ndRangeMode: NdRangeMode = NdRangeMode.NM_80,
+  val compassHeadingUp: Boolean = true,
   val tempUnit: TempUnit = TempUnit.CELSIUS,
   val windUnit: WindUnit = WindUnit.KTS,
   val use24HourClock: Boolean = true,
+  val showClockSeconds: Boolean = true,
   val enableMotionSensors: Boolean = true,
   val enableParallax: Boolean = true,
+  val parallaxIntensity: Float = 1.0f,
+  val enableGlassGlare: Boolean = true,
+  val enableScanlines: Boolean = true,
+  val displayBrightness: Float = 1.0f,
   val panelLightSwitchOn: Boolean = false,
   val pitchZeroDeg: Float = 0f,
   val rollZeroDeg: Float = 0f,
@@ -53,7 +83,9 @@ data class CockpitSettings(
   val showStopwatchOnChrono: Boolean = false,
 ) {
   fun currentStopwatchMs(nowMs: Long = System.currentTimeMillis()): Long {
-    val active = if (stopwatchRunning && stopwatchStartEpochMs > 0L) (nowMs - stopwatchStartEpochMs).coerceAtLeast(0L) else 0L
+    val active =
+      if (stopwatchRunning && stopwatchStartEpochMs > 0L) (nowMs - stopwatchStartEpochMs).coerceAtLeast(0L)
+      else 0L
     return (stopwatchAccumulatedMs + active).coerceAtLeast(0L)
   }
 }

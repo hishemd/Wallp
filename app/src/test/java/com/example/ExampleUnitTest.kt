@@ -1,6 +1,9 @@
 package com.example
 
+import com.example.model.AvionicsAccent
 import com.example.model.CockpitSettings
+import com.example.model.FcuDisplayMode
+import com.example.model.NdRangeMode
 import com.example.model.TempUnit
 import com.example.model.WeatherCodeMapper
 import com.example.model.WeatherConditionKind
@@ -20,6 +23,8 @@ class ExampleUnitTest {
     assertEquals("25°C", WeatherCodeMapper.formatTemp(25.0, TempUnit.CELSIUS))
     assertEquals("10 kts", WeatherCodeMapper.formatWind(18.52, WindUnit.KTS))
     assertEquals("NW", WeatherCodeMapper.cardinalDirection(315))
+    assertEquals("N", WeatherCodeMapper.cardinalDirection(359))
+    assertEquals("E", WeatherCodeMapper.cardinalDirection(90))
     assertEquals("01:02:05", WeatherCodeMapper.formatElapsedHms(3_725_000L))
   }
 
@@ -57,5 +62,9 @@ class ExampleUnitTest {
         stopwatchAccumulatedMs = 5_000L,
       )
     assertEquals(15_000L, settings.currentStopwatchMs(20_000L))
+    assertEquals(AvionicsAccent.AIRBUS_CLASSIC, settings.avionicsAccent)
+    assertEquals(FcuDisplayMode.FLIGHT_WX, settings.fcuDisplayMode)
+    assertEquals(NdRangeMode.NM_80, settings.ndRangeMode)
+    assertTrue(settings.compassHeadingUp)
   }
 }
