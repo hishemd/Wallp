@@ -37,15 +37,17 @@ jobs:
       - name: Prepare Gradle wrapper and debug keystore
         run: |
           chmod +x gradlew
-          if [ ! -f debug.keystore ] && [ -f debug.keystore.base64 ]; then
-            base64 -d debug.keystore.base64 > debug.keystore
+          if [ ! -f debug.keystore ]; then
+            if [ -f debug.keystore.base64 ]; then
+              base64 -di debug.keystore.base64 > debug.keystore
+            else
+              keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+            fi
           fi
+          ls -lh debug.keystore
 
-      - name: Run unit tests
-        run: ./gradlew :app:testDebugUnitTest --tests "com.example.ExampleUnitTest" --stacktrace
-
-      - name: Build Debug APK
-        run: ./gradlew :app:assembleDebug --stacktrace
+      - name: Run unit tests & build Debug APK
+        run: ./gradlew :app:testDebugUnitTest --tests "com.example.ExampleUnitTest" :app:assembleDebug --console=plain
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
