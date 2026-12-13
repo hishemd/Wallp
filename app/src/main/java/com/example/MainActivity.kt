@@ -12,6 +12,11 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -30,17 +35,21 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Brightness6
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Fullscreen
+import androidx.compose.material.icons.filled.FullscreenExit
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Wallpaper
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -109,6 +118,7 @@ fun AeroDeckScreen(uiState: CockpitUiState, viewModel: CockpitViewModel) {
   val context = LocalContext.current
   var showWeatherSheet by remember { mutableStateOf(false) }
   var showSettingsSheet by remember { mutableStateOf(false) }
+  var zenPreview by remember { mutableStateOf(false) }
 
   val locationPermissionLauncher =
     rememberLauncherForActivityResult(
@@ -124,6 +134,16 @@ fun AeroDeckScreen(uiState: CockpitUiState, viewModel: CockpitViewModel) {
     }
   }
 
+  val handleCanvasTap: (CockpitInstrument) -> Unit = { inst ->
+    when (inst) {
+      CockpitInstrument.LIGHT_SWITCH -> viewModel.togglePanelLightSwitch()
+      CockpitInstrument.GYRO_SWITCH ->
+        viewModel.updateMotionSensors(!uiState.settings.enableMotionSensors)
+      CockpitInstrument.SYNC_KNOB -> viewModel.refreshWeather()
+      else -> viewModel.selectInstrument(inst)
+    }
+  }
+
   Surface(
     modifier = Modifier.fillMaxSize(),
     color = MaterialTheme.colorScheme.background,
@@ -133,64 +153,76 @@ fun AeroDeckScreen(uiState: CockpitUiState, viewModel: CockpitViewModel) {
 
       if (isWide) {
         Row(modifier = Modifier.fillMaxSize()) {
-          CockpitPreviewCanvas(
-            uiState = uiState,
-            frameTickMs = frameTickMs,
-            onInstrumentTap = { inst ->
-              if (inst == CockpitInstrument.LIGHT_SWITCH) {
-                viewModel.togglePanelLightSwitch()
-              } else {
-                viewModel.selectInstrument(inst)
-              }
-            },
-            modifier = Modifier.weight(1.35f).fillMaxHeight(),
-          )
-          Column(
-            modifier =
-              Modifier.weight(0.65f)
-                .fillMaxHeight()
-                .background(MaterialTheme.colorScheme.surface)
-                .navigationBarsPadding()
-                .padding(20.dp),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally,
-          ) {
-            CockpitControlDock(
+          Box(modifier = Modifier.weight(1.35f).fillMaxHeight()) {
+            CockpitPreviewCanvas(
               uiState = uiState,
-              onSetWallpaper = { launchLiveWallpaperPicker(context) },
-              onOpenWeather = { showWeatherSheet = true },
-              onCycleLighting = { viewModel.cycleLightingMode() },
-              onOpenSettings = { showSettingsSheet = true },
+              frameTickMs = frameTickMs,
+              onInstrumentTap = handleCanvasTap,
+              modifier = Modifier.fillMaxSize(),
             )
+            ZenToggleButton(
+              zenPreview = zenPreview,
+              onToggle = { zenPreview = !zenPreview },
+              modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(12.dp),
+            )
+          }
+          AnimatedVisibility(visible = !zenPreview) {
+            Column(
+              modifier =
+                Modifier.width(340.dp)
+                  .fillMaxHeight()
+                  .background(MaterialTheme.colorScheme.surface)
+                  .navigationBarsPadding()
+                  .padding(20.dp),
+              verticalArrangement = Arrangement.Center,
+              horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+              CockpitControlDock(
+                uiState = uiState,
+                onSetWallpaper = { launchLiveWallpaperPicker(context) },
+                onOpenWeather = { showWeatherSheet = true },
+                onCycleLighting = { viewModel.cycleLightingMode() },
+                onOpenSettings = { showSettingsSheet = true },
+              )
+            }
           }
         }
       } else {
-        Column(modifier = Modifier.fillMaxSize()) {
-          CockpitPreviewCanvas(
-            uiState = uiState,
-            frameTickMs = frameTickMs,
-            onInstrumentTap = { inst ->
-              if (inst == CockpitInstrument.LIGHT_SWITCH) {
-                viewModel.togglePanelLightSwitch()
-              } else {
-                viewModel.selectInstrument(inst)
-              }
-            },
-            modifier = Modifier.weight(1f).fillMaxWidth(),
-          )
+        Box(modifier = Modifier.fillMaxSize()) {
+          Column(modifier = Modifier.fillMaxSize()) {
+            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+              CockpitPreviewCanvas(
+                uiState = uiState,
+                frameTickMs = frameTickMs,
+                onInstrumentTap = handleCanvasTap,
+                modifier = Modifier.fillMaxSize(),
+              )
+              ZenToggleButton(
+                zenPreview = zenPreview,
+                onToggle = { zenPreview = !zenPreview },
+                modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(10.dp),
+              )
+            }
 
-          CockpitControlDock(
-            uiState = uiState,
-            onSetWallpaper = { launchLiveWallpaperPicker(context) },
-            onOpenWeather = { showWeatherSheet = true },
-            onCycleLighting = { viewModel.cycleLightingMode() },
-            onOpenSettings = { showSettingsSheet = true },
-            modifier =
-              Modifier.fillMaxWidth()
-                .background(MaterialTheme.colorScheme.surface)
-                .navigationBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-          )
+            AnimatedVisibility(
+              visible = !zenPreview,
+              enter = fadeIn() + slideInVertically { it },
+              exit = fadeOut() + slideOutVertically { it },
+            ) {
+              CockpitControlDock(
+                uiState = uiState,
+                onSetWallpaper = { launchLiveWallpaperPicker(context) },
+                onOpenWeather = { showWeatherSheet = true },
+                onCycleLighting = { viewModel.cycleLightingMode() },
+                onOpenSettings = { showSettingsSheet = true },
+                modifier =
+                  Modifier.fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.surface)
+                    .navigationBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+              )
+            }
+          }
         }
       }
     }
@@ -200,8 +232,14 @@ fun AeroDeckScreen(uiState: CockpitUiState, viewModel: CockpitViewModel) {
     InstrumentInspectorSheet(
       instrument = selected,
       uiState = uiState,
+      frameTickMs = frameTickMs,
       onDismiss = { viewModel.selectInstrument(null) },
       onSyncWeather = { viewModel.refreshWeather() },
+      onToggleStopwatch = { viewModel.toggleStopwatchRunPause() },
+      onResetStopwatch = { viewModel.resetStopwatch() },
+      onToggleChronoMode = { viewModel.toggleChronoDisplayMode() },
+      onCalibrateHorizon = { viewModel.calibrateHorizonLevel() },
+      onResetHorizon = { viewModel.resetHorizonCalibration() },
     )
   }
 
@@ -235,6 +273,33 @@ fun AeroDeckScreen(uiState: CockpitUiState, viewModel: CockpitViewModel) {
       onWindUnitChange = { viewModel.updateWindUnit(it) },
       onClockFormatChange = { viewModel.updateUse24Hour(it) },
       onMotionSensorsChange = { viewModel.updateMotionSensors(it) },
+      onParallaxChange = { viewModel.updateParallax(it) },
+      onCalibrateHorizon = { viewModel.calibrateHorizonLevel() },
+      onResetHorizon = { viewModel.resetHorizonCalibration() },
+    )
+  }
+}
+
+@Composable
+private fun ZenToggleButton(
+  zenPreview: Boolean,
+  onToggle: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  FilledTonalIconButton(
+    onClick = onToggle,
+    colors =
+      IconButtonDefaults.filledTonalIconButtonColors(
+        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.78f),
+        contentColor = MaterialTheme.colorScheme.onSurface,
+      ),
+    modifier = modifier.size(48.dp).testTag("zen_preview_button"),
+  ) {
+    Icon(
+      imageVector = if (zenPreview) Icons.Default.FullscreenExit else Icons.Default.Fullscreen,
+      contentDescription =
+        if (zenPreview) stringResource(R.string.zen_preview_exit)
+        else stringResource(R.string.zen_preview_enter),
     )
   }
 }

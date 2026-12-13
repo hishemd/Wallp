@@ -60,7 +60,6 @@ class CockpitWallpaperService : WallpaperService() {
         override fun run() {
           drawFrame()
           if (visible) {
-            // Smooth 20 fps for live second hand, tilt horizon & weather particles
             handler.postDelayed(this, 50L)
           }
         }
@@ -111,7 +110,7 @@ class CockpitWallpaperService : WallpaperService() {
         if (currentSettings.enableMotionSensors) {
           telemetryMonitor.startSensors()
         }
-        maybeRefreshWeather()
+        maybeRefreshWeather(force = false)
         handler.post(drawRunnable)
       } else {
         telemetryMonitor.stopSensors()
@@ -123,11 +122,23 @@ class CockpitWallpaperService : WallpaperService() {
       if (event?.action == MotionEvent.ACTION_UP) {
         val currentLayout = layout ?: return
         val hit = CockpitGeometry.hitTest(event.x, event.y, currentLayout)
-        if (hit == CockpitInstrument.LIGHT_SWITCH) {
-          scope.launch { prefsRepo.togglePanelLightSwitch() }
-        } else if (hit == CockpitInstrument.RED_PLACARD) {
-          lastWeatherCheckMs = 0L
-          maybeRefreshWeather()
+        when (hit) {
+          CockpitInstrument.LIGHT_SWITCH -> scope.launch { prefsRepo.togglePanelLightSwitch() }
+          CockpitInstrument.GYRO_SWITCH ->
+            scope.launch { prefsRepo.updateMotionSensors(!currentSettings.enableMotionSensors) }
+          CockpitInstrument.SYNC_KNOB,
+          CockpitInstrument.RED_PLACARD -> maybeRefreshWeather(force = true)
+          CockpitInstrument.QUARTZ_CHRONOMETER -> {
+            val isRightHalf = event.x >= currentLayout.chronoDial.cx
+            scope.launch {
+              if (isRightHalf && currentSettings.showStopwatchOnChrono) {
+                prefsRepo.toggleStopwatchRunPause()
+              } else {
+                prefsRepo.toggleChronoDisplayMode()
+              }
+            }
+          }
+          else -> Unit
         }
       }
       super.onTouchEvent(event)
@@ -142,11 +153,11 @@ class CockpitWallpaperService : WallpaperService() {
       super.onDestroy()
     }
 
-    private fun maybeRefreshWeather() {
+    private fun maybeRefreshWeather(force: Boolean) {
       val now = System.currentTimeMillis()
       val cachedAge = now - (currentWeather?.updatedAtMillis ?: 0L)
-      val cooldownPassed = now - lastWeatherCheckMs > 5 * 60 * 1000L
-      if ((currentWeather == null || cachedAge > 30 * 60 * 1000L) && cooldownPassed) {
+      val cooldownPassed = now - lastWeatherCheckMs > (if (force) 15_000L else 5 * 60 * 1000L)
+      if ((force || currentWeather == null || cachedAge > 30 * 60 * 1000L) && cooldownPassed) {
         lastWeatherCheckMs = now
         scope.launch {
           val coords =

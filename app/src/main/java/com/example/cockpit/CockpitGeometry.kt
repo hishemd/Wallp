@@ -38,6 +38,7 @@ data class CockpitLayout(
   val chronoDial: DialSpot,
   val lightSwitchRect: RectSpot,
   val hobbsRect: RectSpot,
+  val gyroSwitchCenter: PointF,
   val ignitionCenter: PointF,
   val fuelKnobCenter: PointF,
   val consoleYTop: Float,
@@ -51,14 +52,13 @@ object CockpitGeometry {
     topInset: Float = 0f,
     bottomInset: Float = 0f,
   ): CockpitLayout {
-    val safeTop = topInset + height * 0.02f
-    val safeBottom = height - bottomInset - height * 0.02f
+    val safeTop = topInset + height * 0.015f
+    val safeBottom = height - bottomInset - height * 0.015f
     val availH = (safeBottom - safeTop).coerceAtLeast(200f)
     val availW = (width * 0.96f).coerceAtLeast(180f)
 
-    // Target panel aspect ratio ~ 1 : 1.24 (classic N300CK cockpit panel proportions)
-    val targetAspect = 1.24f
-    val maxPanelH = availH * 0.84f
+    val targetAspect = 1.25f
+    val maxPanelH = availH * 0.82f
     val panelW: Float
     val panelH: Float
     if (availW * targetAspect <= maxPanelH) {
@@ -70,34 +70,33 @@ object CockpitGeometry {
     }
 
     val panelLeft = (width - panelW) / 2f
-    val panelTop = safeTop + (availH - panelH) * 0.46f
+    val panelTop = safeTop + (availH - panelH) * 0.48f
     val panelRect = RectF(panelLeft, panelTop, panelLeft + panelW, panelTop + panelH)
 
     val bannerW = panelW
-    val bannerH = min(availH * 0.068f, panelH * 0.095f).coerceAtLeast(24f)
+    val bannerH = min(availH * 0.075f, panelH * 0.105f).coerceAtLeast(26f)
     val topBannerRect =
       RectF(
         panelLeft,
-        (panelTop - bannerH - panelH * 0.015f).coerceAtLeast(topInset + 4f),
+        (panelTop - bannerH - panelH * 0.014f).coerceAtLeast(topInset + 4f),
         panelLeft + bannerW,
-        (panelTop - panelH * 0.015f).coerceAtLeast(topInset + bannerH + 4f),
+        (panelTop - panelH * 0.014f).coerceAtLeast(topInset + bannerH + 4f),
       )
     val bottomBannerRect =
       RectF(
         panelLeft,
-        panelRect.bottom + panelH * 0.015f,
+        panelRect.bottom + panelH * 0.014f,
         panelLeft + bannerW,
-        (panelRect.bottom + panelH * 0.015f + bannerH).coerceAtMost(height - bottomInset - 4f),
+        (panelRect.bottom + panelH * 0.014f + bannerH).coerceAtMost(height - bottomInset - 4f),
       )
 
-    // Header row inside panel
-    val headerY = panelTop + panelH * 0.055f
+    val headerY = panelTop + panelH * 0.056f
     val tailPlateRect =
       RectF(
         panelLeft + panelW * 0.055f,
-        headerY - panelH * 0.021f,
+        headerY - panelH * 0.022f,
         panelLeft + panelW * 0.255f,
-        headerY + panelH * 0.018f,
+        headerY + panelH * 0.019f,
       )
     val ledRadius = panelW * 0.021f
     val warningLedLeft = PointF(panelLeft + panelW * 0.295f, headerY)
@@ -109,10 +108,9 @@ object CockpitGeometry {
       }
     val warningLedRight = PointF(panelLeft + panelW * 0.905f, headerY)
 
-    // 2x4 Primary Flight Instruments
     val dialRadius = panelW * 0.104f
     val colXs = listOf(0.155f, 0.385f, 0.615f, 0.845f).map { panelLeft + panelW * it }
-    val row1Y = panelTop + panelH * 0.195f
+    val row1Y = panelTop + panelH * 0.196f
     val row2Y = panelTop + panelH * 0.398f
 
     val row1Instruments =
@@ -134,12 +132,11 @@ object CockpitGeometry {
       row1Instruments.mapIndexed { i, inst -> DialSpot(inst, colXs[i], row1Y, dialRadius) } +
         row2Instruments.mapIndexed { i, inst -> DialSpot(inst, colXs[i], row2Y, dialRadius) }
 
-    // Engine strip (left 48% of panel, 2 rows x 3 cols)
     val stripLeft = panelLeft + panelW * 0.055f
     val stripGapX = panelW * 0.016f
     val gaugeW = panelW * 0.132f
     val gaugeH = panelH * 0.060f
-    val stripRow1Y = panelTop + panelH * 0.535f
+    val stripRow1Y = panelTop + panelH * 0.536f
     val stripRow2Y = panelTop + panelH * 0.625f
 
     val engineTypes =
@@ -160,7 +157,6 @@ object CockpitGeometry {
         RectSpot(inst, RectF(gx, gy, gx + gaugeW, gy + gaugeH))
       }
 
-    // Red operational placard below engine gauges
     val placardRect =
       RectSpot(
         CockpitInstrument.RED_PLACARD,
@@ -172,7 +168,6 @@ object CockpitGeometry {
         ),
       )
 
-    // VOR & Quartz Chronometer (right half of mid section)
     val midRightRadius = panelW * 0.097f
     val vorDial =
       DialSpot(
@@ -189,7 +184,6 @@ object CockpitGeometry {
         midRightRadius,
       )
 
-    // Bottom console
     val consoleYTop = panelTop + panelH * 0.785f
     val lightSwitchRect =
       RectSpot(
@@ -197,7 +191,7 @@ object CockpitGeometry {
         RectF(
           panelLeft + panelW * 0.055f,
           panelTop + panelH * 0.840f,
-          panelLeft + panelW * 0.255f,
+          panelLeft + panelW * 0.275f,
           panelTop + panelH * 0.922f,
         ),
       )
@@ -211,8 +205,9 @@ object CockpitGeometry {
           panelTop + panelH * 0.828f,
         ),
       )
+    val gyroSwitchCenter = PointF(panelLeft + panelW * 0.648f, panelTop + panelH * 0.936f)
     val ignitionCenter = PointF(panelLeft + panelW * 0.785f, panelTop + panelH * 0.900f)
-    val fuelKnobCenter = PointF(panelLeft + panelW * 0.920f, panelTop + panelH * 0.915f)
+    val fuelKnobCenter = PointF(panelLeft + panelW * 0.915f, panelTop + panelH * 0.915f)
 
     return CockpitLayout(
       width = width,
@@ -234,6 +229,7 @@ object CockpitGeometry {
       chronoDial = chronoDial,
       lightSwitchRect = lightSwitchRect,
       hobbsRect = hobbsRect,
+      gyroSwitchCenter = gyroSwitchCenter,
       ignitionCenter = ignitionCenter,
       fuelKnobCenter = fuelKnobCenter,
       consoleYTop = consoleYTop,
@@ -260,11 +256,17 @@ object CockpitGeometry {
     if (layout.placardRect.rect.contains(x, y)) return layout.placardRect.instrument
     if (layout.hobbsRect.rect.contains(x, y)) return layout.hobbsRect.instrument
     if (layout.lightSwitchRect.rect.contains(x, y)) return layout.lightSwitchRect.instrument
-    // Also allow tapping dimmer knobs to toggle lighting
-    val dimmerTapR = layout.panelRect.width() * 0.055f
+
+    val knobTapR = layout.panelRect.width() * 0.055f
+    if (hypot(x - layout.fuelKnobCenter.x, y - layout.fuelKnobCenter.y) <= knobTapR) {
+      return CockpitInstrument.SYNC_KNOB
+    }
+    if (hypot(x - layout.gyroSwitchCenter.x, y - layout.gyroSwitchCenter.y) <= knobTapR) {
+      return CockpitInstrument.GYRO_SWITCH
+    }
     if (
-      hypot(x - layout.dimmerLeft.x, y - layout.dimmerLeft.y) <= dimmerTapR ||
-        hypot(x - layout.dimmerRight.x, y - layout.dimmerRight.y) <= dimmerTapR
+      hypot(x - layout.dimmerLeft.x, y - layout.dimmerLeft.y) <= knobTapR ||
+        hypot(x - layout.dimmerRight.x, y - layout.dimmerRight.y) <= knobTapR
     ) {
       return CockpitInstrument.LIGHT_SWITCH
     }

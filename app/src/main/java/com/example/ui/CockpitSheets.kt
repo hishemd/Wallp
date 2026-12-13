@@ -26,14 +26,20 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.MyLocation
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Sensors
 import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Thermostat
 import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material.icons.filled.WbSunny
+import androidx.compose.material.icons.filled.WbTwilight
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -43,6 +49,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -73,13 +80,29 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+private val QUICK_HUBS =
+  listOf(
+    CitySearchResult("Riyadh", "Saudi Arabia", null, 24.7136, 46.6753),
+    CitySearchResult("Dubai", "UAE", null, 25.2048, 55.2708),
+    CitySearchResult("Cairo", "Egypt", null, 30.0444, 31.2357),
+    CitySearchResult("London", "UK", null, 51.5074, -0.1278),
+    CitySearchResult("Tokyo", "Japan", null, 35.6762, 139.6503),
+    CitySearchResult("New York", "USA", null, 40.7128, -74.0060),
+  )
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun InstrumentInspectorSheet(
   instrument: CockpitInstrument,
   uiState: CockpitUiState,
+  frameTickMs: Long,
   onDismiss: () -> Unit,
   onSyncWeather: () -> Unit,
+  onToggleStopwatch: () -> Unit,
+  onResetStopwatch: () -> Unit,
+  onToggleChronoMode: () -> Unit,
+  onCalibrateHorizon: () -> Unit,
+  onResetHorizon: () -> Unit,
 ) {
   val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
   val isArabic = Locale.getDefault().language == "ar"
@@ -88,8 +111,8 @@ fun InstrumentInspectorSheet(
   val telemetry = uiState.telemetry
 
   val (title, primaryReadout, subtitle, icon) =
-    remember(instrument, weather, settings, telemetry, isArabic) {
-      buildInstrumentDetail(instrument, uiState, isArabic)
+    remember(instrument, weather, settings, telemetry, isArabic, frameTickMs) {
+      buildInstrumentDetail(instrument, uiState, frameTickMs, isArabic)
     }
 
   ModalBottomSheet(
@@ -102,7 +125,7 @@ fun InstrumentInspectorSheet(
         Modifier.fillMaxWidth()
           .navigationBarsPadding()
           .padding(horizontal = 24.dp, vertical = 12.dp),
-      verticalArrangement = Arrangement.spacedBy(16.dp),
+      verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
       Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -151,6 +174,88 @@ fun InstrumentInspectorSheet(
         )
       }
 
+      if (
+        instrument == CockpitInstrument.QUARTZ_CHRONOMETER ||
+          instrument == CockpitInstrument.ROTOR_RPM ||
+          instrument == CockpitInstrument.HOBBS_METER
+      ) {
+        Card(
+          colors =
+            CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+          modifier = Modifier.fillMaxWidth(),
+        ) {
+          Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+          ) {
+            Text(
+              text =
+                "FLT TIMER: ${WeatherCodeMapper.formatElapsedHms(settings.currentStopwatchMs(frameTickMs))}",
+              style = MaterialTheme.typography.labelLarge,
+              color = MaterialTheme.colorScheme.tertiary,
+            )
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+              Button(
+                onClick = onToggleStopwatch,
+                modifier = Modifier.weight(1f).testTag("stopwatch_toggle_button"),
+              ) {
+                Icon(
+                  imageVector =
+                    if (settings.stopwatchRunning) Icons.Default.Pause else Icons.Default.PlayArrow,
+                  contentDescription = null,
+                  modifier = Modifier.size(18.dp),
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                  text =
+                    if (settings.stopwatchRunning) stringResource(R.string.stopwatch_pause)
+                    else stringResource(R.string.stopwatch_start)
+                )
+              }
+              OutlinedButton(
+                onClick = onResetStopwatch,
+                modifier = Modifier.testTag("stopwatch_reset_button"),
+              ) {
+                Icon(Icons.Default.RestartAlt, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(stringResource(R.string.stopwatch_reset))
+              }
+            }
+            OutlinedButton(
+              onClick = onToggleChronoMode,
+              modifier = Modifier.fillMaxWidth().testTag("chrono_mode_button"),
+            ) {
+              Icon(Icons.Default.SwapHoriz, contentDescription = null, modifier = Modifier.size(18.dp))
+              Spacer(modifier = Modifier.width(6.dp))
+              Text(stringResource(R.string.chrono_mode_toggle))
+            }
+          }
+        }
+      }
+
+      if (instrument == CockpitInstrument.ATTITUDE_HORIZON) {
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+          Button(
+            onClick = onCalibrateHorizon,
+            modifier = Modifier.weight(1f).testTag("calibrate_horizon_button"),
+          ) {
+            Text(stringResource(R.string.calibrate_horizon))
+          }
+          OutlinedButton(
+            onClick = onResetHorizon,
+            modifier = Modifier.testTag("reset_horizon_button"),
+          ) {
+            Text(stringResource(R.string.reset_calibration))
+          }
+        }
+      }
+
       if (weather != null) {
         Row(
           modifier = Modifier.fillMaxWidth(),
@@ -176,7 +281,7 @@ fun InstrumentInspectorSheet(
         }
       }
 
-      Spacer(modifier = Modifier.height(8.dp))
+      Spacer(modifier = Modifier.height(6.dp))
     }
   }
 }
@@ -205,6 +310,7 @@ fun WeatherLocationSheet(
     Column(
       modifier =
         Modifier.fillMaxWidth()
+          .verticalScroll(rememberScrollState())
           .navigationBarsPadding()
           .padding(horizontal = 20.dp, vertical = 8.dp),
       verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -217,6 +323,7 @@ fun WeatherLocationSheet(
         Row(
           verticalAlignment = Alignment.CenterVertically,
           horizontalArrangement = Arrangement.spacedBy(8.dp),
+          modifier = Modifier.weight(1f),
         ) {
           Icon(
             imageVector = Icons.Default.LocationOn,
@@ -258,7 +365,7 @@ fun WeatherLocationSheet(
         ) {
           Column(
             modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
           ) {
             Row(
               modifier = Modifier.fillMaxWidth(),
@@ -276,6 +383,39 @@ fun WeatherLocationSheet(
                 color = MaterialTheme.colorScheme.secondary,
               )
             }
+
+            // METAR aviation decoder pill
+            Text(
+              text = WeatherCodeMapper.buildMetarString(weather),
+              style = MaterialTheme.typography.labelSmall,
+              color = MaterialTheme.colorScheme.tertiary,
+            )
+
+            // Sunrise & Sunset daylight arc progress
+            val sr = weather.sunriseIso.substringAfter('T').take(5).ifEmpty { "06:15" }
+            val ss = weather.sunsetIso.substringAfter('T').take(5).ifEmpty { "17:45" }
+            val dayProgress = computeDaylightFraction(sr, ss)
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+              Icon(
+                imageVector = Icons.Default.WbTwilight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(16.dp),
+              )
+              Text(text = sr, style = MaterialTheme.typography.labelSmall)
+              LinearProgressIndicator(
+                progress = { dayProgress },
+                modifier = Modifier.weight(1f).height(6.dp),
+                color = MaterialTheme.colorScheme.primary,
+                trackColor = MaterialTheme.colorScheme.outline,
+              )
+              Text(text = ss, style = MaterialTheme.typography.labelSmall)
+            }
+
             Row(
               modifier = Modifier.fillMaxWidth(),
               horizontalArrangement = Arrangement.SpaceBetween,
@@ -333,6 +473,20 @@ fun WeatherLocationSheet(
         }
       }
 
+      Text(
+        text = stringResource(R.string.quick_cities),
+        style = MaterialTheme.typography.titleMedium,
+      )
+      LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(QUICK_HUBS) { hub ->
+          AssistChip(
+            onClick = { onSelectCity(hub) },
+            label = { Text(hub.name) },
+            modifier = Modifier.testTag("quick_city_${hub.name.lowercase()}"),
+          )
+        }
+      }
+
       OutlinedTextField(
         value = query,
         onValueChange = {
@@ -352,7 +506,7 @@ fun WeatherLocationSheet(
 
       if (uiState.searchResults.isNotEmpty()) {
         LazyColumn(
-          modifier = Modifier.fillMaxWidth().height(180.dp),
+          modifier = Modifier.fillMaxWidth().height(160.dp),
           contentPadding = PaddingValues(vertical = 4.dp),
           verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
@@ -417,6 +571,9 @@ fun CockpitSettingsSheet(
   onWindUnitChange: (WindUnit) -> Unit,
   onClockFormatChange: (Boolean) -> Unit,
   onMotionSensorsChange: (Boolean) -> Unit,
+  onParallaxChange: (Boolean) -> Unit,
+  onCalibrateHorizon: () -> Unit,
+  onResetHorizon: () -> Unit,
 ) {
   val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
   val settings = uiState.settings
@@ -440,7 +597,6 @@ fun CockpitSettingsSheet(
         style = MaterialTheme.typography.headlineSmall,
       )
 
-      // Tail Sign customization
       Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -461,7 +617,6 @@ fun CockpitSettingsSheet(
         }
       }
 
-      // Lighting Mode
       Text(
         text = stringResource(R.string.lighting_mode),
         style = MaterialTheme.typography.titleMedium,
@@ -476,6 +631,7 @@ fun CockpitSettingsSheet(
             LightingMode.DAY to R.string.lighting_day,
             LightingMode.NIGHT_GREEN to R.string.lighting_night_green,
             LightingMode.NIGHT_AMBER to R.string.lighting_night_amber,
+            LightingMode.NIGHT_BLUE to R.string.lighting_night_blue,
           )
         modes.forEach { (mode, labelRes) ->
           FilterChip(
@@ -489,7 +645,6 @@ fun CockpitSettingsSheet(
 
       HorizontalDivider(color = MaterialTheme.colorScheme.outline)
 
-      // Temperature & Clock Format
       Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -536,7 +691,6 @@ fun CockpitSettingsSheet(
         }
       }
 
-      // Wind Unit
       Text(
         text = stringResource(R.string.wind_unit_label),
         style = MaterialTheme.typography.bodyMedium,
@@ -555,7 +709,6 @@ fun CockpitSettingsSheet(
 
       HorizontalDivider(color = MaterialTheme.colorScheme.outline)
 
-      // Motion Sensors Toggle
       Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -577,6 +730,47 @@ fun CockpitSettingsSheet(
           onCheckedChange = onMotionSensorsChange,
           modifier = Modifier.testTag("motion_sensors_switch"),
         )
+      }
+
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+      ) {
+        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+          Text(
+            text = stringResource(R.string.parallax_label),
+            style = MaterialTheme.typography.titleMedium,
+          )
+          Text(
+            text = stringResource(R.string.parallax_desc),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        }
+        Switch(
+          checked = settings.enableParallax,
+          onCheckedChange = onParallaxChange,
+          modifier = Modifier.testTag("parallax_switch"),
+        )
+      }
+
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
+        OutlinedButton(
+          onClick = onCalibrateHorizon,
+          modifier = Modifier.weight(1f).testTag("settings_calibrate_horizon"),
+        ) {
+          Text(stringResource(R.string.calibrate_horizon))
+        }
+        OutlinedButton(
+          onClick = onResetHorizon,
+          modifier = Modifier.testTag("settings_reset_horizon"),
+        ) {
+          Text(stringResource(R.string.reset_calibration))
+        }
       }
 
       Spacer(modifier = Modifier.height(8.dp))
@@ -608,6 +802,22 @@ private fun MetricMiniCard(label: String, value: String, modifier: Modifier = Mo
   }
 }
 
+private fun computeDaylightFraction(sunriseHm: String, sunsetHm: String): Float {
+  fun toMinutes(hm: String): Int? {
+    val parts = hm.split(":")
+    if (parts.size < 2) return null
+    val h = parts[0].toIntOrNull() ?: return null
+    val m = parts[1].toIntOrNull() ?: return null
+    return h * 60 + m
+  }
+  val sr = toMinutes(sunriseHm) ?: 375
+  val ss = toMinutes(sunsetHm) ?: 1065
+  val cal = java.util.Calendar.getInstance()
+  val nowMin = cal.get(java.util.Calendar.HOUR_OF_DAY) * 60 + cal.get(java.util.Calendar.MINUTE)
+  if (ss <= sr) return 0.5f
+  return ((nowMin - sr).toFloat() / (ss - sr).toFloat()).coerceIn(0f, 1f)
+}
+
 private data class InstrumentDetailTuple(
   val title: String,
   val primary: String,
@@ -618,12 +828,13 @@ private data class InstrumentDetailTuple(
 private fun buildInstrumentDetail(
   instrument: CockpitInstrument,
   uiState: CockpitUiState,
+  frameTickMs: Long,
   isArabic: Boolean,
 ): InstrumentDetailTuple {
   val w = uiState.weather
   val s = uiState.settings
   val t = uiState.telemetry
-  val now = Date()
+  val now = Date(frameTickMs)
   val timeStr =
     SimpleDateFormat(if (s.use24HourClock) "HH:mm:ss" else "hh:mm:ss a", Locale.US).format(now)
   val dateStr = SimpleDateFormat("EEEE, dd MMM yyyy", Locale.getDefault()).format(now)
@@ -656,8 +867,10 @@ private fun buildInstrumentDetail(
           w?.let { WeatherCodeMapper.readableLabel(it.weatherCode, isArabic) }
             ?: (if (isArabic) "أفق تفاعلي" else "Interactive Horizon"),
         subtitle =
-          if (isArabic) "الميل: ${t.pitchDeg.toInt()}° | الانحراف: ${t.rollDeg.toInt()}°"
-          else "Pitch ${t.pitchDeg.toInt()}° • Roll ${t.rollDeg.toInt()}°",
+          if (isArabic)
+            "الميل: ${(t.pitchDeg - s.pitchZeroDeg).toInt()}° | الانحراف: ${(t.rollDeg - s.rollZeroDeg).toInt()}°"
+          else
+            "Pitch ${(t.pitchDeg - s.pitchZeroDeg).toInt()}° • Roll ${(t.rollDeg - s.rollZeroDeg).toInt()}°",
         icon = Icons.Default.WbSunny,
       )
     CockpitInstrument.ALTIMETER_TEMP ->
@@ -675,7 +888,7 @@ private fun buildInstrumentDetail(
     CockpitInstrument.QUARTZ_CHRONOMETER,
     CockpitInstrument.HOBBS_METER ->
       InstrumentDetailTuple(
-        title = if (isArabic) "ساعة الكوارتز والتاريخ" else "Quartz Chronometer & Date",
+        title = if (isArabic) "ساعة الكوارتز ومؤقت الطيران" else "Quartz Chronometer & Flight Timer",
         primary = timeStr,
         subtitle = dateStr,
         icon = Icons.Default.Schedule,
@@ -686,8 +899,9 @@ private fun buildInstrumentDetail(
         primary = "${t.azimuthDeg.toInt()}° HDG",
         subtitle =
           w?.let {
-            if (isArabic) "اتجاه الرياح: ${it.windDirectionDeg}°"
-            else "Wind direction: ${it.windDirectionDeg}°"
+            val dir = WeatherCodeMapper.cardinalDirection(it.windDirectionDeg)
+            if (isArabic) "اتجاه الرياح: $dir (${it.windDirectionDeg}°)"
+            else "Wind bearing: $dir (${it.windDirectionDeg}°)"
           } ?: "",
         icon = Icons.Default.Explore,
       )
@@ -714,24 +928,23 @@ private fun buildInstrumentDetail(
     CockpitInstrument.RED_PLACARD,
     CockpitInstrument.CYL_TEMP_FEELS,
     CockpitInstrument.OIL_PRESS_GUSTS,
-    CockpitInstrument.OIL_TEMP_UV ->
+    CockpitInstrument.OIL_TEMP_UV,
+    CockpitInstrument.SYNC_KNOB ->
       InstrumentDetailTuple(
         title = w?.cityName ?: s.cityName,
         primary =
           w?.let {
             "${WeatherCodeMapper.formatTemp(it.temperatureC, s.tempUnit)} • ${WeatherCodeMapper.readableLabel(it.weatherCode, isArabic)}"
           } ?: "--",
-        subtitle =
-          w?.let {
-            "UV ${String.format(Locale.US, "%.1f", it.uvIndex)} • ${if (isArabic) "الغيوم" else "Clouds"} ${it.cloudCoverPercent}%"
-          } ?: "",
+        subtitle = w?.let { WeatherCodeMapper.buildMetarString(it) } ?: "",
         icon = Icons.Default.Sensors,
       )
-    CockpitInstrument.LIGHT_SWITCH ->
+    CockpitInstrument.LIGHT_SWITCH,
+    CockpitInstrument.GYRO_SWITCH ->
       InstrumentDetailTuple(
-        title = if (isArabic) "إضاءة لوحة العدادات" else "Panel Backlighting",
+        title = if (isArabic) "أنظمة القمرة والإضاءة" else "Cockpit Systems & Lighting",
         primary = s.lightingMode.name,
-        subtitle = if (isArabic) "تبديل الإضاءة النهارية والليلية" else "Day / NVG / Amber Glow",
+        subtitle = if (isArabic) "الإضاءة والحساسات التفاعلية" else "Backlighting & Motion Gyro",
         icon = Icons.Default.WbSunny,
       )
   }

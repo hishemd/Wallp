@@ -92,7 +92,8 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     viewModelScope.launch {
       val initialSettings = prefsRepo.settingsFlow.first()
       val cached = prefsRepo.cachedWeatherFlow.first()
-      val stale = cached == null || (System.currentTimeMillis() - cached.updatedAtMillis > 15 * 60 * 1000L)
+      val stale =
+        cached == null || (System.currentTimeMillis() - cached.updatedAtMillis > 15 * 60 * 1000L)
       if (stale) {
         syncWeatherInternal(initialSettings)
       }
@@ -153,7 +154,6 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
           )
         }
       } else {
-        // Fall back to current selected coordinates
         syncWeatherInternal(_uiState.value.settings.copy(useGps = false))
       }
     }
@@ -224,7 +224,8 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
         LightingMode.AUTO -> LightingMode.DAY
         LightingMode.DAY -> LightingMode.NIGHT_GREEN
         LightingMode.NIGHT_GREEN -> LightingMode.NIGHT_AMBER
-        LightingMode.NIGHT_AMBER -> LightingMode.AUTO
+        LightingMode.NIGHT_AMBER -> LightingMode.NIGHT_BLUE
+        LightingMode.NIGHT_BLUE -> LightingMode.AUTO
       }
     updateLightingMode(next)
   }
@@ -255,6 +256,31 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
 
   fun updateMotionSensors(enabled: Boolean) {
     viewModelScope.launch { prefsRepo.updateMotionSensors(enabled) }
+  }
+
+  fun updateParallax(enabled: Boolean) {
+    viewModelScope.launch { prefsRepo.updateParallax(enabled) }
+  }
+
+  fun calibrateHorizonLevel() {
+    val t = _uiState.value.telemetry
+    viewModelScope.launch { prefsRepo.calibrateHorizon(t.pitchDeg, t.rollDeg) }
+  }
+
+  fun resetHorizonCalibration() {
+    viewModelScope.launch { prefsRepo.calibrateHorizon(0f, 0f) }
+  }
+
+  fun toggleStopwatchRunPause() {
+    viewModelScope.launch { prefsRepo.toggleStopwatchRunPause() }
+  }
+
+  fun resetStopwatch() {
+    viewModelScope.launch { prefsRepo.resetStopwatch() }
+  }
+
+  fun toggleChronoDisplayMode() {
+    viewModelScope.launch { prefsRepo.toggleChronoDisplayMode() }
   }
 
   fun selectInstrument(instrument: CockpitInstrument?) {

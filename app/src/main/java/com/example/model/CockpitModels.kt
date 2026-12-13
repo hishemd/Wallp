@@ -1,12 +1,14 @@
 package com.example.model
 
 import com.squareup.moshi.JsonClass
+import java.util.Locale
 
 enum class LightingMode {
   AUTO,
   DAY,
   NIGHT_GREEN,
   NIGHT_AMBER,
+  NIGHT_BLUE,
 }
 
 enum class TempUnit {
@@ -41,8 +43,20 @@ data class CockpitSettings(
   val windUnit: WindUnit = WindUnit.KTS,
   val use24HourClock: Boolean = true,
   val enableMotionSensors: Boolean = true,
+  val enableParallax: Boolean = true,
   val panelLightSwitchOn: Boolean = false,
-)
+  val pitchZeroDeg: Float = 0f,
+  val rollZeroDeg: Float = 0f,
+  val stopwatchRunning: Boolean = false,
+  val stopwatchStartEpochMs: Long = 0L,
+  val stopwatchAccumulatedMs: Long = 0L,
+  val showStopwatchOnChrono: Boolean = false,
+) {
+  fun currentStopwatchMs(nowMs: Long = System.currentTimeMillis()): Long {
+    val active = if (stopwatchRunning && stopwatchStartEpochMs > 0L) (nowMs - stopwatchStartEpochMs).coerceAtLeast(0L) else 0L
+    return (stopwatchAccumulatedMs + active).coerceAtLeast(0L)
+  }
+}
 
 @JsonClass(generateAdapter = true)
 data class HourlyWeatherItem(
@@ -93,8 +107,6 @@ data class DeviceTelemetry(
   val rollDeg: Float = 0f,
   val azimuthDeg: Float = 0f,
   val isOnline: Boolean = true,
-  val stopwatchElapsedSec: Long = 0L,
-  val stopwatchRunning: Boolean = false,
 )
 
 enum class CockpitInstrument {
@@ -117,6 +129,8 @@ enum class CockpitInstrument {
   HOBBS_METER,
   RED_PLACARD,
   LIGHT_SWITCH,
+  SYNC_KNOB,
+  GYRO_SWITCH,
 }
 
 object WeatherCodeMapper {
@@ -154,6 +168,40 @@ object WeatherCodeMapper {
       WeatherConditionKind.THUNDERSTORM -> if (isArabic) "عاصفة رعدية" else "Thunderstorm"
     }
 
+  fun cardinalDirection(deg: Int): String {
+    val dirs = listOf("N", "NE", "E", "SE", "S", "SW", "W", "NW")
+    val idx = (((deg % 360) + 360) % 360 + 22) / 45 % 8
+    return dirs[idx]
+  }
+
+  fun buildMetarString(weather: WeatherData): String {
+    val station = weather.cityName.uppercase().filter { it.isLetter() }.take(4).padEnd(4, 'X')
+    val dir = weather.windDirectionDeg.toString().padStart(3, '0')
+    val kts = Math.round(weather.windSpeedKmh * 0.539957).toString().padStart(2, '0')
+    val gusts = Math.round(weather.windGustsKmh * 0.539957)
+    val windPart = if (gusts > kts.toInt() + 4) "${dir}${kts}G${gusts}KT" else "${dir}${kts}KT"
+    val wxPart =
+      when (classify(weather.weatherCode)) {
+        WeatherConditionKind.CLEAR -> "CAVOK"
+        WeatherConditionKind.PARTLY_CLOUDY -> "SCT035"
+        WeatherConditionKind.CLOUDY -> "OVC020"
+        WeatherConditionKind.FOG -> "BR"
+        WeatherConditionKind.RAIN -> "-RA"
+        WeatherConditionKind.SNOW -> "-SN"
+        WeatherConditionKind.THUNDERSTORM -> "TSRA"
+      }
+    val t = formatMetarTemp(weather.temperatureC)
+    val dew = formatMetarTemp(weather.temperatureC - ((100 - weather.humidityPercent) / 5.0))
+    val qnh = "Q${weather.surfacePressureHpa.toInt()}"
+    return "METAR $station $windPart $wxPart $t/$dew $qnh"
+  }
+
+  private fun formatMetarTemp(tempC: Double): String {
+    val rounded = Math.round(tempC).toInt()
+    return if (rounded < 0) "M${(-rounded).toString().padStart(2, '0')}"
+    else rounded.toString().padStart(2, '0')
+  }
+
   fun formatTemp(tempC: Double, unit: TempUnit): String =
     when (unit) {
       TempUnit.CELSIUS -> "${Math.round(tempC)}°C"
@@ -181,4 +229,12 @@ object WeatherCodeMapper {
     }
 
   fun hpaToInHg(hpa: Double): Double = hpa * 0.02953
+
+  fun formatElapsedHms(ms: Long): String {
+    val totalSec = (ms / 1000L).coerceAtLeast(0L)
+    val h = totalSec / 3600L
+    val m = (totalSec % 3600L) / 60L
+    val s = totalSec % 60L
+    return String.format(Locale.US, "%02d:%02d:%02d", h, m, s)
+  }
 }
