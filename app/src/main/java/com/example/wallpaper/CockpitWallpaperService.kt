@@ -127,9 +127,10 @@ class CockpitWallpaperService : WallpaperService() {
           CockpitInstrument.GYRO_SWITCH ->
             scope.launch { prefsRepo.updateMotionSensors(!currentSettings.enableMotionSensors) }
           CockpitInstrument.SYNC_KNOB,
+          CockpitInstrument.TURN_COORDINATOR,
           CockpitInstrument.RED_PLACARD -> maybeRefreshWeather(force = true)
           CockpitInstrument.QUARTZ_CHRONOMETER -> {
-            val isRightHalf = event.x >= currentLayout.chronoDial.cx
+            val isRightHalf = event.x >= currentLayout.positionRect.centerX()
             scope.launch {
               if (isRightHalf && currentSettings.showStopwatchOnChrono) {
                 prefsRepo.toggleStopwatchRunPause()

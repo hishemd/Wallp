@@ -235,6 +235,10 @@ fun AeroDeckScreen(uiState: CockpitUiState, viewModel: CockpitViewModel) {
       frameTickMs = frameTickMs,
       onDismiss = { viewModel.selectInstrument(null) },
       onSyncWeather = { viewModel.refreshWeather() },
+      onOpenWeatherSheet = {
+        viewModel.selectInstrument(null)
+        showWeatherSheet = true
+      },
       onToggleStopwatch = { viewModel.toggleStopwatchRunPause() },
       onResetStopwatch = { viewModel.resetStopwatch() },
       onToggleChronoMode = { viewModel.toggleChronoDisplayMode() },

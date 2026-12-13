@@ -1,7 +1,7 @@
 <resources>
     <string name="app_name">AeroDeck</string>
     <string name="wallpaper_name">AeroDeck قمرة القيادة</string>
-    <string name="wallpaper_description">خلفية حية تفاعلية للوحة عدادات مروحية N300CK تعرض الطقس والوقت والبطارية والحساسات مباشرة.</string>
+    <string name="wallpaper_description">خلفية حية تفاعلية لقمرة قيادة إيرباص الرقمية تعرض الطقس ورادار السحب والساعة والبطارية والحساسات مباشرة.</string>
     <string name="set_live_wallpaper">تعيين كخلفية حية</string>
     <string name="wallpaper_active_badge">الخلفية الحية مفعّلة</string>
     <string name="weather_location">الطقس والموقع</string>
@@ -35,7 +35,8 @@
     <string name="chrono_mode_toggle">تبديل الساعة / المؤقت</string>
     <string name="zen_preview_enter">معاينة كاملة</string>
     <string name="zen_preview_exit">إظهار التحكم</string>
-    <string name="tap_gauge_hint">اضغط على أي عداد للتفاصيل • بدّل الإضاءة أو الجيروسكوب من اللوحة</string>
+    <string name="tap_gauge_hint">اضغط على أي شاشة للتفاصيل • بدّل الإضاءة (FD) أو الجيروسكوب (AP) مباشرة</string>
+    <string name="open_weather_forecast">التوقعات واختيار المدينة</string>
     <string name="location_permission_needed">إذن الموقع التقريبي يسمح بجلب طقس مدينتك الحالية تلقائياً.</string>
     <string name="no_cities_found">لم يتم العثور على مدن مطابقة. جرّب اسماً آخر.</string>
     <string name="weather_error_offline">تعذر الاتصال بخدمة الطقس. يتم عرض آخر قراءة محفوظة.</string>

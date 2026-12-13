@@ -98,6 +98,7 @@ fun InstrumentInspectorSheet(
   frameTickMs: Long,
   onDismiss: () -> Unit,
   onSyncWeather: () -> Unit,
+  onOpenWeatherSheet: () -> Unit,
   onToggleStopwatch: () -> Unit,
   onResetStopwatch: () -> Unit,
   onToggleChronoMode: () -> Unit,
@@ -253,6 +254,24 @@ fun InstrumentInspectorSheet(
           ) {
             Text(stringResource(R.string.reset_calibration))
           }
+        }
+      }
+
+      if (
+        instrument == CockpitInstrument.TURN_COORDINATOR ||
+          instrument == CockpitInstrument.VOR_FORECAST
+      ) {
+        Button(
+          onClick = onOpenWeatherSheet,
+          modifier = Modifier.fillMaxWidth().testTag("inspector_open_weather_button"),
+        ) {
+          Icon(
+            imageVector = Icons.Default.LocationOn,
+            contentDescription = null,
+            modifier = Modifier.size(18.dp),
+          )
+          Spacer(modifier = Modifier.width(8.dp))
+          Text(stringResource(R.string.open_weather_forecast))
         }
       }
 
@@ -842,27 +861,29 @@ private fun buildInstrumentDetail(
   return when (instrument) {
     CockpitInstrument.MANIFOLD_PRESSURE ->
       InstrumentDetailTuple(
-        title = if (isArabic) "الضغط الجوي (باروميتر)" else "Barometric Pressure",
+        title = if (isArabic) "شاشة الأنظمة والضغط الجوي (ECAM)" else "ECAM Systems & Atmosphere",
         primary =
           w?.let {
-            "${it.surfacePressureHpa.toInt()} hPa  (${String.format(Locale.US, "%.2f", WeatherCodeMapper.hpaToInHg(it.surfacePressureHpa))} inHg)"
-          } ?: "1013 hPa",
-        subtitle = if (isArabic) "الضغط السطحي المباشر" else "Live Surface Atmospheric Pressure",
+            "QNH ${it.surfacePressureHpa.toInt()} hPa • ${it.cloudCoverPercent}% Clouds"
+          } ?: "QNH 1013 hPa",
+        subtitle =
+          if (isArabic) "الجيروسكوب والاتصال والضغط السطحي"
+          else "Surface Pressure, Cloud Cover & Sensors",
         icon = Icons.Default.Speed,
       )
     CockpitInstrument.AIRSPEED_WIND ->
       InstrumentDetailTuple(
-        title = if (isArabic) "سرعة الرياح والهبات" else "Wind Speed & Gusts",
+        title = if (isArabic) "نافذة FCU — سرعة الرياح" else "FCU SPD — Live Wind Speed",
         primary =
           w?.let {
             "${WeatherCodeMapper.formatWind(it.windSpeedKmh, s.windUnit)} (Gusts ${WeatherCodeMapper.formatWind(it.windGustsKmh, s.windUnit)})"
           } ?: "--",
-        subtitle = if (isArabic) "مؤشر السرعة الجوية" else "Airspeed Indicator -> Live Wind",
+        subtitle = if (isArabic) "سرعة الرياح والهبات المباشرة" else "Real-time Wind & Gust Velocity",
         icon = Icons.Default.Air,
       )
     CockpitInstrument.ATTITUDE_HORIZON ->
       InstrumentDetailTuple(
-        title = if (isArabic) "الأفق الصناعي وحالة السماء" else "Attitude Horizon & Live Sky",
+        title = if (isArabic) "شاشة الطيران الأساسية (PFD)" else "PFD — Primary Flight Display",
         primary =
           w?.let { WeatherCodeMapper.readableLabel(it.weatherCode, isArabic) }
             ?: (if (isArabic) "أفق تفاعلي" else "Interactive Horizon"),
@@ -875,7 +896,38 @@ private fun buildInstrumentDetail(
       )
     CockpitInstrument.ALTIMETER_TEMP ->
       InstrumentDetailTuple(
-        title = if (isArabic) "مقياس الحرارة والارتفاع" else "Temperature Altimeter",
+        title = if (isArabic) "نافذة FCU — الضغط الجوي" else "FCU ALT — Barometric QNH",
+        primary =
+          w?.let {
+            "${it.surfacePressureHpa.toInt()} hPa (${String.format(Locale.US, "%.2f", WeatherCodeMapper.hpaToInHg(it.surfacePressureHpa))} inHg)"
+          } ?: "1013 hPa",
+        subtitle = if (isArabic) "الضغط الجوي السطحي" else "Live Atmospheric Pressure",
+        icon = Icons.Default.Speed,
+      )
+    CockpitInstrument.ROTOR_RPM,
+    CockpitInstrument.QUARTZ_CHRONOMETER,
+    CockpitInstrument.HOBBS_METER ->
+      InstrumentDetailTuple(
+        title = if (isArabic) "شاشة الموقع والساعة الرقمية" else "POSITION & Digital Chronometer",
+        primary = timeStr,
+        subtitle = dateStr,
+        icon = Icons.Default.Schedule,
+      )
+    CockpitInstrument.HEADING_COMPASS ->
+      InstrumentDetailTuple(
+        title = if (isArabic) "شاشة الملاحة ورادار الطقس (ND)" else "ND — Navigation & Weather Radar",
+        primary = "${t.azimuthDeg.toInt()}° HDG",
+        subtitle =
+          w?.let {
+            val dir = WeatherCodeMapper.cardinalDirection(it.windDirectionDeg)
+            if (isArabic) "اتجاه الرياح: $dir (${it.windDirectionDeg}°) • فرصة مطر ${it.precipProbPercent}%"
+            else "Wind bearing: $dir (${it.windDirectionDeg}°) • Rain ${it.precipProbPercent}%"
+          } ?: "",
+        icon = Icons.Default.Explore,
+      )
+    CockpitInstrument.VSI_HUMIDITY ->
+      InstrumentDetailTuple(
+        title = if (isArabic) "نافذة FCU — درجة الحرارة" else "FCU V/S — Air Temperature",
         primary = w?.let { WeatherCodeMapper.formatTemp(it.temperatureC, s.tempUnit) } ?: "--°",
         subtitle =
           w?.let {
@@ -884,28 +936,6 @@ private fun buildInstrumentDetail(
           } ?: "",
         icon = Icons.Default.Thermostat,
       )
-    CockpitInstrument.ROTOR_RPM,
-    CockpitInstrument.QUARTZ_CHRONOMETER,
-    CockpitInstrument.HOBBS_METER ->
-      InstrumentDetailTuple(
-        title = if (isArabic) "ساعة الكوارتز ومؤقت الطيران" else "Quartz Chronometer & Flight Timer",
-        primary = timeStr,
-        subtitle = dateStr,
-        icon = Icons.Default.Schedule,
-      )
-    CockpitInstrument.HEADING_COMPASS ->
-      InstrumentDetailTuple(
-        title = if (isArabic) "البوصلة واتجاه الرياح" else "Compass Heading & Wind Bearing",
-        primary = "${t.azimuthDeg.toInt()}° HDG",
-        subtitle =
-          w?.let {
-            val dir = WeatherCodeMapper.cardinalDirection(it.windDirectionDeg)
-            if (isArabic) "اتجاه الرياح: $dir (${it.windDirectionDeg}°)"
-            else "Wind bearing: $dir (${it.windDirectionDeg}°)"
-          } ?: "",
-        icon = Icons.Default.Explore,
-      )
-    CockpitInstrument.VSI_HUMIDITY,
     CockpitInstrument.FUEL_PRESS_PRECIP ->
       InstrumentDetailTuple(
         title = if (isArabic) "الرطوبة وفرصة الأمطار" else "Humidity & Precipitation",
@@ -916,7 +946,7 @@ private fun buildInstrumentDetail(
     CockpitInstrument.FUEL_BATTERY,
     CockpitInstrument.AMP_CHARGING ->
       InstrumentDetailTuple(
-        title = if (isArabic) "مستوى البطارية والطاقة" else "Battery & Power Bus",
+        title = if (isArabic) "شاشة المحرك والطاقة (ECAM)" else "ECAM Engine — Battery & Thermal",
         primary = "${t.batteryPercent}%",
         subtitle =
           if (t.isCharging) (if (isArabic) "قيد الشحن الآن" else "Charging active")
@@ -931,7 +961,13 @@ private fun buildInstrumentDetail(
     CockpitInstrument.OIL_TEMP_UV,
     CockpitInstrument.SYNC_KNOB ->
       InstrumentDetailTuple(
-        title = w?.cityName ?: s.cityName,
+        title =
+          when (instrument) {
+            CockpitInstrument.VOR_FORECAST ->
+              if (isArabic) "خطة الرحلة والشروق والغروب (F-PLN)"
+              else "F-PLN — Route, Sunrise & Sunset"
+            else -> w?.cityName ?: s.cityName
+          },
         primary =
           w?.let {
             "${WeatherCodeMapper.formatTemp(it.temperatureC, s.tempUnit)} • ${WeatherCodeMapper.readableLabel(it.weatherCode, isArabic)}"

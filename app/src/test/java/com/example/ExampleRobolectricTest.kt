@@ -38,20 +38,39 @@ class ExampleRobolectricTest {
     val context = ApplicationProvider.getApplicationContext<Context>()
     val layout = CockpitGeometry.compute(1080f, 2200f, topInset = 80f, bottomInset = 60f)
 
-    assertEquals(8, layout.primaryDials.size)
-    assertEquals(6, layout.engineGauges.size)
+    assertTrue(layout.pfdRect.width() > 100f)
+    assertTrue(layout.ndRect.width() > 100f)
+    assertTrue(layout.ecamEngRect.width() > 100f)
+    assertTrue(layout.ecamSysRect.width() > 100f)
 
-    // Tapping the Attitude Indicator center should hit ATTITUDE_HORIZON
-    val attitude = layout.primaryDials.first { it.instrument == CockpitInstrument.ATTITUDE_HORIZON }
+    // Tapping the PFD center should hit ATTITUDE_HORIZON
     assertEquals(
       CockpitInstrument.ATTITUDE_HORIZON,
-      CockpitGeometry.hitTest(attitude.cx, attitude.cy, layout),
+      CockpitGeometry.hitTest(layout.pfdRect.centerX(), layout.pfdRect.centerY(), layout),
     )
 
-    // Tapping Quartz Chronometer center should hit QUARTZ_CHRONOMETER
+    // Tapping ND center should hit HEADING_COMPASS
+    assertEquals(
+      CockpitInstrument.HEADING_COMPASS,
+      CockpitGeometry.hitTest(layout.ndRect.centerX(), layout.ndRect.centerY(), layout),
+    )
+
+    // Tapping WEATHER display center should hit TURN_COORDINATOR
+    assertEquals(
+      CockpitInstrument.TURN_COORDINATOR,
+      CockpitGeometry.hitTest(layout.weatherRect.centerX(), layout.weatherRect.centerY(), layout),
+    )
+
+    // Tapping POSITION & CLOCK center should hit QUARTZ_CHRONOMETER
     assertEquals(
       CockpitInstrument.QUARTZ_CHRONOMETER,
-      CockpitGeometry.hitTest(layout.chronoDial.cx, layout.chronoDial.cy, layout),
+      CockpitGeometry.hitTest(layout.positionRect.centerX(), layout.positionRect.centerY(), layout),
+    )
+
+    // Tapping F-PLN display center should hit VOR_FORECAST
+    assertEquals(
+      CockpitInstrument.VOR_FORECAST,
+      CockpitGeometry.hitTest(layout.fplnRect.centerX(), layout.fplnRect.centerY(), layout),
     )
 
     // Verify CockpitRenderer draws without throwing on a hardware-free software Bitmap Canvas

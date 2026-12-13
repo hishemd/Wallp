@@ -1,7 +1,7 @@
 <resources>
     <string name="app_name">AeroDeck</string>
     <string name="wallpaper_name">AeroDeck Cockpit</string>
-    <string name="wallpaper_description">Dynamic N300CK helicopter instrument panel with live weather, clock, battery, and motion sensors.</string>
+    <string name="wallpaper_description">Dynamic Airbus glass-cockpit instrument panel with live weather radar, clock, battery, and motion sensors.</string>
     <string name="set_live_wallpaper">Set as Live Wallpaper</string>
     <string name="wallpaper_active_badge">Live Wallpaper Active</string>
     <string name="weather_location">Weather &amp; Location</string>
@@ -35,7 +35,8 @@
     <string name="chrono_mode_toggle">Switch Clock / Timer</string>
     <string name="zen_preview_enter">Full Preview</string>
     <string name="zen_preview_exit">Controls</string>
-    <string name="tap_gauge_hint">Tap any dial to inspect • Switch lights, gyro, or sync right on deck</string>
+    <string name="tap_gauge_hint">Tap any screen to inspect • Tap FD light, AP gyro, or GEAR to sync</string>
+    <string name="open_weather_forecast">Forecast &amp; City Picker</string>
     <string name="location_permission_needed">Approximate location permission lets AeroDeck fetch weather for your current city.</string>
     <string name="no_cities_found">No matching cities found. Try another name.</string>
     <string name="weather_error_offline">Unable to reach weather service. Showing last synced reading.</string>

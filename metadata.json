@@ -1,6 +1,6 @@
 {
   "name": "AeroDeck",
-  "description": "Interactive helicopter cockpit live wallpaper displaying real-time weather, clock, battery, and motion telemetry.",
+  "description": "Interactive Airbus glass-cockpit live wallpaper displaying real-time weather, clock, battery, radar, and motion telemetry.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

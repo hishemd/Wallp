@@ -57,7 +57,7 @@ class CockpitPreferencesRepository(context: Context) {
       .catch { emit(androidx.datastore.preferences.core.emptyPreferences()) }
       .map { prefs ->
         CockpitSettings(
-          tailSign = prefs[Keys.TAIL_SIGN] ?: "N300CK",
+          tailSign = prefs[Keys.TAIL_SIGN] ?: "A320",
           cityName = prefs[Keys.CITY_NAME] ?: "Riyadh",
           latitude = prefs[Keys.LATITUDE] ?: 24.7136,
           longitude = prefs[Keys.LONGITUDE] ?: 46.6753,
@@ -113,7 +113,7 @@ class CockpitPreferencesRepository(context: Context) {
   }
 
   suspend fun updateTailSign(tailSign: String) {
-    val cleaned = tailSign.trim().uppercase().take(8).ifEmpty { "N300CK" }
+    val cleaned = tailSign.trim().uppercase().take(8).ifEmpty { "A320" }
     dataStore.edit { prefs -> prefs[Keys.TAIL_SIGN] = cleaned }
   }
 

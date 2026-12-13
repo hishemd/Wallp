@@ -33,7 +33,7 @@ enum class WeatherConditionKind {
 }
 
 data class CockpitSettings(
-  val tailSign: String = "N300CK",
+  val tailSign: String = "A320",
   val cityName: String = "Riyadh",
   val latitude: Double = 24.7136,
   val longitude: Double = 46.6753,
