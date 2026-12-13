@@ -11,13 +11,20 @@ import com.example.data.WeatherRepository
 import com.example.model.AvionicsAccent
 import com.example.model.CitySearchResult
 import com.example.model.CockpitInstrument
+import com.example.model.CockpitPreset
 import com.example.model.CockpitSettings
+import com.example.model.CoordFormat
 import com.example.model.DeviceTelemetry
 import com.example.model.FcuDisplayMode
+import com.example.model.FplnBottomMode
 import com.example.model.LightingMode
 import com.example.model.NdRangeMode
+import com.example.model.PressureUnit
+import com.example.model.RadarSweepSpeed
 import com.example.model.TempUnit
+import com.example.model.WallpaperFpsMode
 import com.example.model.WeatherData
+import com.example.model.WeatherRefreshInterval
 import com.example.model.WindUnit
 import com.example.wallpaper.CockpitWallpaperService
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -320,6 +327,50 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
 
   fun updateDisplayBrightness(brightness: Float) {
     viewModelScope.launch { prefsRepo.updateDisplayBrightness(brightness) }
+  }
+
+  fun updatePressureUnit(unit: PressureUnit) {
+    viewModelScope.launch { prefsRepo.updatePressureUnit(unit) }
+  }
+
+  fun updateCoordFormat(format: CoordFormat) {
+    viewModelScope.launch { prefsRepo.updateCoordFormat(format) }
+  }
+
+  fun updateRadarSweepSpeed(speed: RadarSweepSpeed) {
+    viewModelScope.launch { prefsRepo.updateRadarSweepSpeed(speed) }
+  }
+
+  fun updateWallpaperFpsMode(mode: WallpaperFpsMode) {
+    viewModelScope.launch { prefsRepo.updateWallpaperFpsMode(mode) }
+  }
+
+  fun updateWeatherRefreshInterval(interval: WeatherRefreshInterval) {
+    viewModelScope.launch { prefsRepo.updateWeatherRefreshInterval(interval) }
+  }
+
+  fun updateFplnBottomMode(mode: FplnBottomMode) {
+    viewModelScope.launch { prefsRepo.updateFplnBottomMode(mode) }
+  }
+
+  fun updateWeatherEffects(enabled: Boolean) {
+    viewModelScope.launch { prefsRepo.updateWeatherEffects(enabled) }
+  }
+
+  fun updateHardwareLeds(enabled: Boolean) {
+    viewModelScope.launch { prefsRepo.updateHardwareLeds(enabled) }
+  }
+
+  fun updateVignetteStrength(strength: Float) {
+    viewModelScope.launch { prefsRepo.updateVignetteStrength(strength) }
+  }
+
+  fun applyPreset(preset: CockpitPreset) {
+    viewModelScope.launch { prefsRepo.applyPreset(preset) }
+  }
+
+  fun resetVisualDefaults() {
+    viewModelScope.launch { prefsRepo.resetVisualDefaults() }
   }
 
   fun selectInstrument(instrument: CockpitInstrument?) {

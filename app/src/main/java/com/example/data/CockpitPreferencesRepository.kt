@@ -11,12 +11,19 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.model.AvionicsAccent
+import com.example.model.CockpitPreset
 import com.example.model.CockpitSettings
+import com.example.model.CoordFormat
 import com.example.model.FcuDisplayMode
+import com.example.model.FplnBottomMode
 import com.example.model.LightingMode
 import com.example.model.NdRangeMode
+import com.example.model.PressureUnit
+import com.example.model.RadarSweepSpeed
 import com.example.model.TempUnit
+import com.example.model.WallpaperFpsMode
 import com.example.model.WeatherData
+import com.example.model.WeatherRefreshInterval
 import com.example.model.WindUnit
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
@@ -46,6 +53,12 @@ class CockpitPreferencesRepository(context: Context) {
     val COMPASS_HEADING_UP = booleanPreferencesKey("compass_heading_up")
     val TEMP_UNIT = stringPreferencesKey("temp_unit")
     val WIND_UNIT = stringPreferencesKey("wind_unit")
+    val PRESSURE_UNIT = stringPreferencesKey("pressure_unit")
+    val COORD_FORMAT = stringPreferencesKey("coord_format")
+    val RADAR_SWEEP_SPEED = stringPreferencesKey("radar_sweep_speed")
+    val WALLPAPER_FPS_MODE = stringPreferencesKey("wallpaper_fps_mode")
+    val WEATHER_REFRESH_INTERVAL = stringPreferencesKey("weather_refresh_interval")
+    val FPLN_BOTTOM_MODE = stringPreferencesKey("fpln_bottom_mode")
     val USE_24H = booleanPreferencesKey("use_24h")
     val SHOW_CLOCK_SECONDS = booleanPreferencesKey("show_clock_seconds")
     val ENABLE_MOTION = booleanPreferencesKey("enable_motion")
@@ -53,6 +66,9 @@ class CockpitPreferencesRepository(context: Context) {
     val PARALLAX_INTENSITY = floatPreferencesKey("parallax_intensity")
     val ENABLE_GLASS_GLARE = booleanPreferencesKey("enable_glass_glare")
     val ENABLE_SCANLINES = booleanPreferencesKey("enable_scanlines")
+    val ENABLE_WEATHER_EFFECTS = booleanPreferencesKey("enable_weather_effects")
+    val ENABLE_HARDWARE_LEDS = booleanPreferencesKey("enable_hardware_leds")
+    val VIGNETTE_STRENGTH = floatPreferencesKey("vignette_strength")
     val DISPLAY_BRIGHTNESS = floatPreferencesKey("display_brightness")
     val PANEL_LIGHT_ON = booleanPreferencesKey("panel_light_on")
     val PITCH_ZERO = floatPreferencesKey("pitch_zero")
@@ -95,6 +111,28 @@ class CockpitPreferencesRepository(context: Context) {
           windUnit =
             prefs[Keys.WIND_UNIT]?.let { runCatching { WindUnit.valueOf(it) }.getOrNull() }
               ?: WindUnit.KTS,
+          pressureUnit =
+            prefs[Keys.PRESSURE_UNIT]?.let { runCatching { PressureUnit.valueOf(it) }.getOrNull() }
+              ?: PressureUnit.HPA,
+          coordFormat =
+            prefs[Keys.COORD_FORMAT]?.let { runCatching { CoordFormat.valueOf(it) }.getOrNull() }
+              ?: CoordFormat.DMS,
+          radarSweepSpeed =
+            prefs[Keys.RADAR_SWEEP_SPEED]?.let {
+              runCatching { RadarSweepSpeed.valueOf(it) }.getOrNull()
+            } ?: RadarSweepSpeed.NORMAL,
+          wallpaperFpsMode =
+            prefs[Keys.WALLPAPER_FPS_MODE]?.let {
+              runCatching { WallpaperFpsMode.valueOf(it) }.getOrNull()
+            } ?: WallpaperFpsMode.SMOOTH_20,
+          weatherRefreshInterval =
+            prefs[Keys.WEATHER_REFRESH_INTERVAL]?.let {
+              runCatching { WeatherRefreshInterval.valueOf(it) }.getOrNull()
+            } ?: WeatherRefreshInterval.MIN_30,
+          fplnBottomMode =
+            prefs[Keys.FPLN_BOTTOM_MODE]?.let {
+              runCatching { FplnBottomMode.valueOf(it) }.getOrNull()
+            } ?: FplnBottomMode.SUN_BATTERY,
           use24HourClock = prefs[Keys.USE_24H] ?: true,
           showClockSeconds = prefs[Keys.SHOW_CLOCK_SECONDS] ?: true,
           enableMotionSensors = prefs[Keys.ENABLE_MOTION] ?: true,
@@ -102,6 +140,9 @@ class CockpitPreferencesRepository(context: Context) {
           parallaxIntensity = (prefs[Keys.PARALLAX_INTENSITY] ?: 1.0f).coerceIn(0.4f, 2.0f),
           enableGlassGlare = prefs[Keys.ENABLE_GLASS_GLARE] ?: true,
           enableScanlines = prefs[Keys.ENABLE_SCANLINES] ?: true,
+          enableWeatherEffects = prefs[Keys.ENABLE_WEATHER_EFFECTS] ?: true,
+          enableHardwareLeds = prefs[Keys.ENABLE_HARDWARE_LEDS] ?: true,
+          vignetteStrength = (prefs[Keys.VIGNETTE_STRENGTH] ?: 0.55f).coerceIn(0f, 1.0f),
           displayBrightness = (prefs[Keys.DISPLAY_BRIGHTNESS] ?: 1.0f).coerceIn(0.6f, 1.3f),
           panelLightSwitchOn = prefs[Keys.PANEL_LIGHT_ON] ?: false,
           pitchZeroDeg = prefs[Keys.PITCH_ZERO] ?: 0f,
@@ -253,6 +294,116 @@ class CockpitPreferencesRepository(context: Context) {
 
   suspend fun updateDisplayBrightness(brightness: Float) {
     dataStore.edit { prefs -> prefs[Keys.DISPLAY_BRIGHTNESS] = brightness.coerceIn(0.6f, 1.3f) }
+  }
+
+  suspend fun updatePressureUnit(unit: PressureUnit) {
+    dataStore.edit { prefs -> prefs[Keys.PRESSURE_UNIT] = unit.name }
+  }
+
+  suspend fun updateCoordFormat(format: CoordFormat) {
+    dataStore.edit { prefs -> prefs[Keys.COORD_FORMAT] = format.name }
+  }
+
+  suspend fun updateRadarSweepSpeed(speed: RadarSweepSpeed) {
+    dataStore.edit { prefs -> prefs[Keys.RADAR_SWEEP_SPEED] = speed.name }
+  }
+
+  suspend fun updateWallpaperFpsMode(mode: WallpaperFpsMode) {
+    dataStore.edit { prefs -> prefs[Keys.WALLPAPER_FPS_MODE] = mode.name }
+  }
+
+  suspend fun updateWeatherRefreshInterval(interval: WeatherRefreshInterval) {
+    dataStore.edit { prefs -> prefs[Keys.WEATHER_REFRESH_INTERVAL] = interval.name }
+  }
+
+  suspend fun updateFplnBottomMode(mode: FplnBottomMode) {
+    dataStore.edit { prefs -> prefs[Keys.FPLN_BOTTOM_MODE] = mode.name }
+  }
+
+  suspend fun updateWeatherEffects(enabled: Boolean) {
+    dataStore.edit { prefs -> prefs[Keys.ENABLE_WEATHER_EFFECTS] = enabled }
+  }
+
+  suspend fun updateHardwareLeds(enabled: Boolean) {
+    dataStore.edit { prefs -> prefs[Keys.ENABLE_HARDWARE_LEDS] = enabled }
+  }
+
+  suspend fun updateVignetteStrength(strength: Float) {
+    dataStore.edit { prefs -> prefs[Keys.VIGNETTE_STRENGTH] = strength.coerceIn(0f, 1.0f) }
+  }
+
+  suspend fun applyPreset(preset: CockpitPreset) {
+    dataStore.edit { prefs ->
+      when (preset) {
+        CockpitPreset.AIRBUS_DAY -> {
+          prefs[Keys.AVIONICS_ACCENT] = AvionicsAccent.AIRBUS_CLASSIC.name
+          prefs[Keys.LIGHTING_MODE] = LightingMode.DAY.name
+          prefs[Keys.PANEL_LIGHT_ON] = false
+          prefs[Keys.DISPLAY_BRIGHTNESS] = 1.08f
+          prefs[Keys.ENABLE_GLASS_GLARE] = true
+          prefs[Keys.ENABLE_SCANLINES] = false
+          prefs[Keys.VIGNETTE_STRENGTH] = 0.35f
+        }
+        CockpitPreset.NVG_STEALTH -> {
+          prefs[Keys.AVIONICS_ACCENT] = AvionicsAccent.EMERALD_HUD.name
+          prefs[Keys.LIGHTING_MODE] = LightingMode.NIGHT_GREEN.name
+          prefs[Keys.PANEL_LIGHT_ON] = true
+          prefs[Keys.DISPLAY_BRIGHTNESS] = 0.90f
+          prefs[Keys.ENABLE_GLASS_GLARE] = false
+          prefs[Keys.ENABLE_SCANLINES] = true
+          prefs[Keys.VIGNETTE_STRENGTH] = 0.78f
+        }
+        CockpitPreset.AMBER_NIGHT -> {
+          prefs[Keys.AVIONICS_ACCENT] = AvionicsAccent.SOLAR_AMBER.name
+          prefs[Keys.LIGHTING_MODE] = LightingMode.NIGHT_AMBER.name
+          prefs[Keys.PANEL_LIGHT_ON] = true
+          prefs[Keys.DISPLAY_BRIGHTNESS] = 1.05f
+          prefs[Keys.ENABLE_GLASS_GLARE] = true
+          prefs[Keys.ENABLE_SCANLINES] = true
+          prefs[Keys.VIGNETTE_STRENGTH] = 0.65f
+        }
+        CockpitPreset.CYBER_RADAR -> {
+          prefs[Keys.AVIONICS_ACCENT] = AvionicsAccent.CYBER_CYAN.name
+          prefs[Keys.LIGHTING_MODE] = LightingMode.NIGHT_BLUE.name
+          prefs[Keys.PANEL_LIGHT_ON] = true
+          prefs[Keys.DISPLAY_BRIGHTNESS] = 1.15f
+          prefs[Keys.RADAR_SWEEP_SPEED] = RadarSweepSpeed.FAST.name
+          prefs[Keys.ENABLE_GLASS_GLARE] = true
+          prefs[Keys.ENABLE_SCANLINES] = true
+          prefs[Keys.VIGNETTE_STRENGTH] = 0.60f
+        }
+      }
+    }
+  }
+
+  suspend fun resetVisualDefaults() {
+    dataStore.edit { prefs ->
+      prefs[Keys.AVIONICS_ACCENT] = AvionicsAccent.AIRBUS_CLASSIC.name
+      prefs[Keys.LIGHTING_MODE] = LightingMode.AUTO.name
+      prefs[Keys.FCU_DISPLAY_MODE] = FcuDisplayMode.FLIGHT_WX.name
+      prefs[Keys.ND_RANGE_MODE] = NdRangeMode.NM_80.name
+      prefs[Keys.COMPASS_HEADING_UP] = true
+      prefs[Keys.PRESSURE_UNIT] = PressureUnit.HPA.name
+      prefs[Keys.COORD_FORMAT] = CoordFormat.DMS.name
+      prefs[Keys.RADAR_SWEEP_SPEED] = RadarSweepSpeed.NORMAL.name
+      prefs[Keys.WALLPAPER_FPS_MODE] = WallpaperFpsMode.SMOOTH_20.name
+      prefs[Keys.WEATHER_REFRESH_INTERVAL] = WeatherRefreshInterval.MIN_30.name
+      prefs[Keys.FPLN_BOTTOM_MODE] = FplnBottomMode.SUN_BATTERY.name
+      prefs[Keys.USE_24H] = true
+      prefs[Keys.SHOW_CLOCK_SECONDS] = true
+      prefs[Keys.ENABLE_MOTION] = true
+      prefs[Keys.ENABLE_PARALLAX] = true
+      prefs[Keys.PARALLAX_INTENSITY] = 1.0f
+      prefs[Keys.ENABLE_GLASS_GLARE] = true
+      prefs[Keys.ENABLE_SCANLINES] = true
+      prefs[Keys.ENABLE_WEATHER_EFFECTS] = true
+      prefs[Keys.ENABLE_HARDWARE_LEDS] = true
+      prefs[Keys.VIGNETTE_STRENGTH] = 0.55f
+      prefs[Keys.DISPLAY_BRIGHTNESS] = 1.0f
+      prefs[Keys.PANEL_LIGHT_ON] = false
+      prefs[Keys.PITCH_ZERO] = 0f
+      prefs[Keys.ROLL_ZERO] = 0f
+    }
   }
 
   suspend fun toggleChronoDisplayMode() {

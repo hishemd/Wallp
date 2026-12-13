@@ -82,11 +82,18 @@ import androidx.compose.ui.graphics.nativeCanvas
 import com.example.model.AvionicsAccent
 import com.example.model.CitySearchResult
 import com.example.model.CockpitInstrument
+import com.example.model.CockpitPreset
+import com.example.model.CoordFormat
 import com.example.model.FcuDisplayMode
+import com.example.model.FplnBottomMode
 import com.example.model.LightingMode
 import com.example.model.NdRangeMode
+import com.example.model.PressureUnit
+import com.example.model.RadarSweepSpeed
 import com.example.model.TempUnit
+import com.example.model.WallpaperFpsMode
 import com.example.model.WeatherCodeMapper
+import com.example.model.WeatherRefreshInterval
 import com.example.model.WindUnit
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -611,13 +618,18 @@ fun CockpitSettingsSheet(
   uiState: CockpitUiState,
   onDismiss: () -> Unit,
   onTailSignSave: (String) -> Unit,
+  onApplyPreset: (CockpitPreset) -> Unit,
   onLightingChange: (LightingMode) -> Unit,
   onAvionicsAccentChange: (AvionicsAccent) -> Unit,
   onFcuDisplayModeChange: (FcuDisplayMode) -> Unit,
+  onFplnBottomModeChange: (FplnBottomMode) -> Unit,
   onNdRangeChange: (NdRangeMode) -> Unit,
   onCompassHeadingUpChange: (Boolean) -> Unit,
+  onRadarSweepSpeedChange: (RadarSweepSpeed) -> Unit,
   onTempUnitChange: (TempUnit) -> Unit,
   onWindUnitChange: (WindUnit) -> Unit,
+  onPressureUnitChange: (PressureUnit) -> Unit,
+  onCoordFormatChange: (CoordFormat) -> Unit,
   onClockFormatChange: (Boolean) -> Unit,
   onShowClockSecondsChange: (Boolean) -> Unit,
   onMotionSensorsChange: (Boolean) -> Unit,
@@ -625,9 +637,15 @@ fun CockpitSettingsSheet(
   onParallaxIntensityChange: (Float) -> Unit,
   onGlassGlareChange: (Boolean) -> Unit,
   onScanlinesChange: (Boolean) -> Unit,
+  onWeatherEffectsChange: (Boolean) -> Unit,
+  onHardwareLedsChange: (Boolean) -> Unit,
+  onVignetteStrengthChange: (Float) -> Unit,
   onDisplayBrightnessChange: (Float) -> Unit,
+  onWallpaperFpsModeChange: (WallpaperFpsMode) -> Unit,
+  onWeatherRefreshIntervalChange: (WeatherRefreshInterval) -> Unit,
   onCalibrateHorizon: () -> Unit,
   onResetHorizon: () -> Unit,
+  onResetAllDefaults: () -> Unit,
 ) {
   val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
   val settings = uiState.settings
@@ -650,6 +668,28 @@ fun CockpitSettingsSheet(
         text = stringResource(R.string.cockpit_settings),
         style = MaterialTheme.typography.headlineSmall,
       )
+
+      // 0. Instant Flight Presets
+      Text(
+        text = stringResource(R.string.presets_label),
+        style = MaterialTheme.typography.titleMedium,
+      )
+      LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        val presets =
+          listOf(
+            CockpitPreset.AIRBUS_DAY to R.string.preset_airbus_day,
+            CockpitPreset.NVG_STEALTH to R.string.preset_nvg_stealth,
+            CockpitPreset.AMBER_NIGHT to R.string.preset_amber_night,
+            CockpitPreset.CYBER_RADAR to R.string.preset_cyber_radar,
+          )
+        items(presets) { (preset, labelRes) ->
+          AssistChip(
+            onClick = { onApplyPreset(preset) },
+            label = { Text(stringResource(labelRes)) },
+            modifier = Modifier.testTag("preset_chip_${preset.name.lowercase()}"),
+          )
+        }
+      }
 
       // 1. Aircraft Callsign
       Row(
@@ -780,6 +820,34 @@ fun CockpitSettingsSheet(
 
       Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(
+          text = stringResource(R.string.radar_sweep_label),
+          style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        FlowRow(
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+          verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+          val sweeps =
+            listOf(
+              RadarSweepSpeed.OFF to R.string.sweep_off,
+              RadarSweepSpeed.SLOW to R.string.sweep_slow,
+              RadarSweepSpeed.NORMAL to R.string.sweep_normal,
+              RadarSweepSpeed.FAST to R.string.sweep_fast,
+            )
+          sweeps.forEach { (speed, labelRes) ->
+            FilterChip(
+              selected = settings.radarSweepSpeed == speed,
+              onClick = { onRadarSweepSpeedChange(speed) },
+              label = { Text(stringResource(labelRes)) },
+              modifier = Modifier.testTag("radar_sweep_${speed.name.lowercase()}"),
+            )
+          }
+        }
+      }
+
+      Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
           text = stringResource(R.string.fcu_mode_label),
           style = MaterialTheme.typography.bodyMedium,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -800,6 +868,33 @@ fun CockpitSettingsSheet(
               onClick = { onFcuDisplayModeChange(mode) },
               label = { Text(stringResource(labelRes)) },
               modifier = Modifier.testTag("fcu_mode_${mode.name.lowercase()}"),
+            )
+          }
+        }
+      }
+
+      Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+          text = stringResource(R.string.fpln_mode_label),
+          style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        FlowRow(
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+          verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+          val fplnModes =
+            listOf(
+              FplnBottomMode.SUN_BATTERY to R.string.fpln_sun_battery,
+              FplnBottomMode.WIND_DEWPOINT to R.string.fpln_wind_dew,
+              FplnBottomMode.AIRSPACE_METAR to R.string.fpln_airspace,
+            )
+          fplnModes.forEach { (mode, labelRes) ->
+            FilterChip(
+              selected = settings.fplnBottomMode == mode,
+              onClick = { onFplnBottomModeChange(mode) },
+              label = { Text(stringResource(labelRes)) },
+              modifier = Modifier.testTag("fpln_mode_${mode.name.lowercase()}"),
             )
           }
         }
@@ -878,6 +973,75 @@ fun CockpitSettingsSheet(
           checked = settings.enableScanlines,
           onCheckedChange = onScanlinesChange,
           modifier = Modifier.testTag("scanlines_switch"),
+        )
+      }
+
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+      ) {
+        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+          Text(
+            text = stringResource(R.string.weather_effects_label),
+            style = MaterialTheme.typography.titleMedium,
+          )
+          Text(
+            text = stringResource(R.string.weather_effects_desc),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        }
+        Switch(
+          checked = settings.enableWeatherEffects,
+          onCheckedChange = onWeatherEffectsChange,
+          modifier = Modifier.testTag("weather_effects_switch"),
+        )
+      }
+
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+      ) {
+        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+          Text(
+            text = stringResource(R.string.hardware_leds_label),
+            style = MaterialTheme.typography.titleMedium,
+          )
+          Text(
+            text = stringResource(R.string.hardware_leds_desc),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        }
+        Switch(
+          checked = settings.enableHardwareLeds,
+          onCheckedChange = onHardwareLedsChange,
+          modifier = Modifier.testTag("hardware_leds_switch"),
+        )
+      }
+
+      Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+          Text(
+            text = stringResource(R.string.vignette_label),
+            style = MaterialTheme.typography.bodyMedium,
+          )
+          Text(
+            text = "${(settings.vignetteStrength * 100).roundToInt()}%",
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary,
+          )
+        }
+        Slider(
+          value = settings.vignetteStrength,
+          onValueChange = onVignetteStrengthChange,
+          valueRange = 0f..1f,
+          modifier = Modifier.testTag("vignette_slider"),
         )
       }
 
@@ -965,6 +1129,46 @@ fun CockpitSettingsSheet(
             onClick = { onWindUnitChange(unit) },
             label = { Text(label) },
             modifier = Modifier.testTag("wind_${unit.name.lowercase()}_chip"),
+          )
+        }
+      }
+
+      Text(
+        text = stringResource(R.string.pressure_unit_label),
+        style = MaterialTheme.typography.bodyMedium,
+      )
+      Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf(PressureUnit.HPA to "hPa (QNH)", PressureUnit.INHG to "inHg").forEach {
+          (unit, label) ->
+          FilterChip(
+            selected = settings.pressureUnit == unit,
+            onClick = { onPressureUnitChange(unit) },
+            label = { Text(label) },
+            modifier = Modifier.testTag("pressure_${unit.name.lowercase()}_chip"),
+          )
+        }
+      }
+
+      Text(
+        text = stringResource(R.string.coord_format_label),
+        style = MaterialTheme.typography.bodyMedium,
+      )
+      FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
+        val coordOptions =
+          listOf(
+            CoordFormat.DMS to R.string.coord_dms,
+            CoordFormat.DECIMAL to R.string.coord_decimal,
+            CoordFormat.AVIATION_FIX to R.string.coord_aviation,
+          )
+        coordOptions.forEach { (fmt, labelRes) ->
+          FilterChip(
+            selected = settings.coordFormat == fmt,
+            onClick = { onCoordFormatChange(fmt) },
+            label = { Text(stringResource(labelRes)) },
+            modifier = Modifier.testTag("coord_${fmt.name.lowercase()}_chip"),
           )
         }
       }
@@ -1059,6 +1263,74 @@ fun CockpitSettingsSheet(
         ) {
           Text(stringResource(R.string.reset_calibration))
         }
+      }
+
+      HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+
+      // 8. Performance & Weather Sync
+      Text(
+        text = stringResource(R.string.performance_sync_section),
+        style = MaterialTheme.typography.titleMedium,
+      )
+      Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+          text = stringResource(R.string.fps_mode_label),
+          style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        FlowRow(
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+          verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+          val fpsList =
+            listOf(
+              WallpaperFpsMode.ECO_10 to R.string.fps_eco,
+              WallpaperFpsMode.SMOOTH_20 to R.string.fps_smooth,
+              WallpaperFpsMode.ULTRA_30 to R.string.fps_ultra,
+            )
+          fpsList.forEach { (fps, labelRes) ->
+            FilterChip(
+              selected = settings.wallpaperFpsMode == fps,
+              onClick = { onWallpaperFpsModeChange(fps) },
+              label = { Text(stringResource(labelRes)) },
+              modifier = Modifier.testTag("fps_${fps.name.lowercase()}_chip"),
+            )
+          }
+        }
+      }
+
+      Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+          text = stringResource(R.string.weather_interval_label),
+          style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          val intervals =
+            listOf(
+              WeatherRefreshInterval.MIN_15 to R.string.interval_15m,
+              WeatherRefreshInterval.MIN_30 to R.string.interval_30m,
+              WeatherRefreshInterval.HOUR_1 to R.string.interval_1h,
+              WeatherRefreshInterval.HOUR_3 to R.string.interval_3h,
+            )
+          intervals.forEach { (interval, labelRes) ->
+            FilterChip(
+              selected = settings.weatherRefreshInterval == interval,
+              onClick = { onWeatherRefreshIntervalChange(interval) },
+              label = { Text(stringResource(labelRes)) },
+              modifier = Modifier.testTag("interval_${interval.name.lowercase()}_chip"),
+            )
+          }
+        }
+      }
+
+      OutlinedButton(
+        onClick = onResetAllDefaults,
+        modifier = Modifier.fillMaxWidth().testTag("reset_all_settings_button"),
+      ) {
+        Icon(Icons.Default.RestartAlt, contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(stringResource(R.string.reset_all_settings))
       }
 
       Spacer(modifier = Modifier.height(8.dp))

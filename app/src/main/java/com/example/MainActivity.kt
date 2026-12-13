@@ -133,10 +133,10 @@ fun AeroDeckScreen(uiState: CockpitUiState, viewModel: CockpitViewModel) {
     )
 
   var frameTickMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
-  LaunchedEffect(Unit) {
+  LaunchedEffect(uiState.settings.wallpaperFpsMode) {
     while (true) {
       frameTickMs = System.currentTimeMillis()
-      delay(50L)
+      delay(uiState.settings.wallpaperFpsMode.frameDelayMs)
     }
   }
 
@@ -309,13 +309,18 @@ fun AeroDeckScreen(uiState: CockpitUiState, viewModel: CockpitViewModel) {
       uiState = uiState,
       onDismiss = { showSettingsSheet = false },
       onTailSignSave = { viewModel.updateTailSign(it) },
+      onApplyPreset = { viewModel.applyPreset(it) },
       onLightingChange = { viewModel.updateLightingMode(it) },
       onAvionicsAccentChange = { viewModel.updateAvionicsAccent(it) },
       onFcuDisplayModeChange = { viewModel.updateFcuDisplayMode(it) },
+      onFplnBottomModeChange = { viewModel.updateFplnBottomMode(it) },
       onNdRangeChange = { viewModel.updateNdRangeMode(it) },
       onCompassHeadingUpChange = { viewModel.updateCompassHeadingUp(it) },
+      onRadarSweepSpeedChange = { viewModel.updateRadarSweepSpeed(it) },
       onTempUnitChange = { viewModel.updateTempUnit(it) },
       onWindUnitChange = { viewModel.updateWindUnit(it) },
+      onPressureUnitChange = { viewModel.updatePressureUnit(it) },
+      onCoordFormatChange = { viewModel.updateCoordFormat(it) },
       onClockFormatChange = { viewModel.updateUse24Hour(it) },
       onShowClockSecondsChange = { viewModel.updateShowClockSeconds(it) },
       onMotionSensorsChange = { viewModel.updateMotionSensors(it) },
@@ -323,9 +328,15 @@ fun AeroDeckScreen(uiState: CockpitUiState, viewModel: CockpitViewModel) {
       onParallaxIntensityChange = { viewModel.updateParallaxIntensity(it) },
       onGlassGlareChange = { viewModel.updateGlassGlare(it) },
       onScanlinesChange = { viewModel.updateScanlines(it) },
+      onWeatherEffectsChange = { viewModel.updateWeatherEffects(it) },
+      onHardwareLedsChange = { viewModel.updateHardwareLeds(it) },
+      onVignetteStrengthChange = { viewModel.updateVignetteStrength(it) },
       onDisplayBrightnessChange = { viewModel.updateDisplayBrightness(it) },
+      onWallpaperFpsModeChange = { viewModel.updateWallpaperFpsMode(it) },
+      onWeatherRefreshIntervalChange = { viewModel.updateWeatherRefreshInterval(it) },
       onCalibrateHorizon = { viewModel.calibrateHorizonLevel() },
       onResetHorizon = { viewModel.resetHorizonCalibration() },
+      onResetAllDefaults = { viewModel.resetVisualDefaults() },
     )
   }
 }

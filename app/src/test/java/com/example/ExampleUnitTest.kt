@@ -2,12 +2,18 @@ package com.example
 
 import com.example.model.AvionicsAccent
 import com.example.model.CockpitSettings
+import com.example.model.CoordFormat
 import com.example.model.FcuDisplayMode
+import com.example.model.FplnBottomMode
 import com.example.model.NdRangeMode
+import com.example.model.PressureUnit
+import com.example.model.RadarSweepSpeed
 import com.example.model.TempUnit
+import com.example.model.WallpaperFpsMode
 import com.example.model.WeatherCodeMapper
 import com.example.model.WeatherConditionKind
 import com.example.model.WeatherData
+import com.example.model.WeatherRefreshInterval
 import com.example.model.WindUnit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -22,6 +28,10 @@ class ExampleUnitTest {
     assertEquals("77°F", WeatherCodeMapper.formatTemp(25.0, TempUnit.FAHRENHEIT))
     assertEquals("25°C", WeatherCodeMapper.formatTemp(25.0, TempUnit.CELSIUS))
     assertEquals("10 kts", WeatherCodeMapper.formatWind(18.52, WindUnit.KTS))
+    assertEquals("1013 hPa", WeatherCodeMapper.formatPressure(1013.2, PressureUnit.HPA))
+    assertEquals("29.92 inHg", WeatherCodeMapper.formatPressure(1013.2, PressureUnit.INHG))
+    assertEquals("1013", WeatherCodeMapper.formatPressureShort(1013.2, PressureUnit.HPA))
+    assertEquals("29.92", WeatherCodeMapper.formatPressureShort(1013.2, PressureUnit.INHG))
     assertEquals("NW", WeatherCodeMapper.cardinalDirection(315))
     assertEquals("N", WeatherCodeMapper.cardinalDirection(359))
     assertEquals("E", WeatherCodeMapper.cardinalDirection(90))
@@ -65,6 +75,14 @@ class ExampleUnitTest {
     assertEquals(AvionicsAccent.AIRBUS_CLASSIC, settings.avionicsAccent)
     assertEquals(FcuDisplayMode.FLIGHT_WX, settings.fcuDisplayMode)
     assertEquals(NdRangeMode.NM_80, settings.ndRangeMode)
+    assertEquals(PressureUnit.HPA, settings.pressureUnit)
+    assertEquals(CoordFormat.DMS, settings.coordFormat)
+    assertEquals(RadarSweepSpeed.NORMAL, settings.radarSweepSpeed)
+    assertEquals(WallpaperFpsMode.SMOOTH_20, settings.wallpaperFpsMode)
+    assertEquals(WeatherRefreshInterval.MIN_30, settings.weatherRefreshInterval)
+    assertEquals(FplnBottomMode.SUN_BATTERY, settings.fplnBottomMode)
     assertTrue(settings.compassHeadingUp)
+    assertTrue(settings.enableWeatherEffects)
+    assertTrue(settings.enableHardwareLeds)
   }
 }

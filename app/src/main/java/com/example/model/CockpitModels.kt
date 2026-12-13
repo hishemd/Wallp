@@ -53,6 +53,50 @@ enum class NdRangeMode(val innerLabel: String, val outerLabel: String) {
   NM_160("80", "160"),
 }
 
+enum class PressureUnit {
+  HPA,
+  INHG,
+}
+
+enum class CoordFormat {
+  DMS,
+  DECIMAL,
+  AVIATION_FIX,
+}
+
+enum class RadarSweepSpeed(val cycleMs: Long) {
+  OFF(0L),
+  SLOW(7000L),
+  NORMAL(4000L),
+  FAST(2000L),
+}
+
+enum class WallpaperFpsMode(val frameDelayMs: Long) {
+  ECO_10(100L),
+  SMOOTH_20(50L),
+  ULTRA_30(33L),
+}
+
+enum class WeatherRefreshInterval(val intervalMs: Long) {
+  MIN_15(15 * 60_000L),
+  MIN_30(30 * 60_000L),
+  HOUR_1(60 * 60_000L),
+  HOUR_3(180 * 60_000L),
+}
+
+enum class FplnBottomMode {
+  SUN_BATTERY,
+  WIND_DEWPOINT,
+  AIRSPACE_METAR,
+}
+
+enum class CockpitPreset {
+  AIRBUS_DAY,
+  NVG_STEALTH,
+  AMBER_NIGHT,
+  CYBER_RADAR,
+}
+
 data class CockpitSettings(
   val tailSign: String = "A320",
   val cityName: String = "Riyadh",
@@ -66,6 +110,12 @@ data class CockpitSettings(
   val compassHeadingUp: Boolean = true,
   val tempUnit: TempUnit = TempUnit.CELSIUS,
   val windUnit: WindUnit = WindUnit.KTS,
+  val pressureUnit: PressureUnit = PressureUnit.HPA,
+  val coordFormat: CoordFormat = CoordFormat.DMS,
+  val radarSweepSpeed: RadarSweepSpeed = RadarSweepSpeed.NORMAL,
+  val wallpaperFpsMode: WallpaperFpsMode = WallpaperFpsMode.SMOOTH_20,
+  val weatherRefreshInterval: WeatherRefreshInterval = WeatherRefreshInterval.MIN_30,
+  val fplnBottomMode: FplnBottomMode = FplnBottomMode.SUN_BATTERY,
   val use24HourClock: Boolean = true,
   val showClockSeconds: Boolean = true,
   val enableMotionSensors: Boolean = true,
@@ -73,6 +123,9 @@ data class CockpitSettings(
   val parallaxIntensity: Float = 1.0f,
   val enableGlassGlare: Boolean = true,
   val enableScanlines: Boolean = true,
+  val enableWeatherEffects: Boolean = true,
+  val enableHardwareLeds: Boolean = true,
+  val vignetteStrength: Float = 0.55f,
   val displayBrightness: Float = 1.0f,
   val panelLightSwitchOn: Boolean = false,
   val pitchZeroDeg: Float = 0f,
@@ -261,6 +314,18 @@ object WeatherCodeMapper {
     }
 
   fun hpaToInHg(hpa: Double): Double = hpa * 0.02953
+
+  fun formatPressure(hpa: Double, unit: PressureUnit): String =
+    when (unit) {
+      PressureUnit.HPA -> "${Math.round(hpa)} hPa"
+      PressureUnit.INHG -> String.format(Locale.US, "%.2f inHg", hpaToInHg(hpa))
+    }
+
+  fun formatPressureShort(hpa: Double, unit: PressureUnit): String =
+    when (unit) {
+      PressureUnit.HPA -> "${Math.round(hpa)}"
+      PressureUnit.INHG -> String.format(Locale.US, "%.2f", hpaToInHg(hpa))
+    }
 
   fun formatElapsedHms(ms: Long): String {
     val totalSec = (ms / 1000L).coerceAtLeast(0L)

@@ -13,7 +13,10 @@ import android.graphics.SweepGradient
 import android.graphics.Typeface
 import com.example.model.AvionicsAccent
 import com.example.model.CockpitSettings
+import com.example.model.CoordFormat
 import com.example.model.DeviceTelemetry
+import com.example.model.FplnBottomMode
+import com.example.model.RadarSweepSpeed
 import com.example.model.WeatherCodeMapper
 import com.example.model.WeatherConditionKind
 import com.example.model.WeatherData
@@ -383,21 +386,23 @@ class CockpitDialDrawers(
     }
 
     // Weather particles inside horizon
-    val phase = (timeMillis % 3600L) / 3600f
-    if (cond == WeatherConditionKind.RAIN || cond == WeatherConditionKind.THUNDERSTORM) {
-      strokePaint.color = Color.argb(190, 180, 232, 255)
-      strokePaint.strokeWidth = 1.6f
-      for (i in 0 until 8) {
-        val rx = -r * 0.65f + i * r * 0.18f
-        val ry = (((phase * 2.2f + i * 0.27f) % 1f) - 0.5f) * r * 1.4f
-        canvas.drawLine(rx, ry, rx - r * 0.05f, ry + r * 0.15f, strokePaint)
-      }
-    } else if (cond == WeatherConditionKind.SNOW) {
-      fillPaint.color = Color.argb(230, 255, 255, 255)
-      for (i in 0 until 10) {
-        val sx = -r * 0.65f + i * r * 0.14f
-        val sy = (((phase + i * 0.21f) % 1f) - 0.5f) * r * 1.4f
-        canvas.drawCircle(sx, sy, r * 0.028f, fillPaint)
+    if (settings.enableWeatherEffects) {
+      val phase = (timeMillis % 3600L) / 3600f
+      if (cond == WeatherConditionKind.RAIN || cond == WeatherConditionKind.THUNDERSTORM) {
+        strokePaint.color = Color.argb(190, 180, 232, 255)
+        strokePaint.strokeWidth = 1.6f
+        for (i in 0 until 8) {
+          val rx = -r * 0.65f + i * r * 0.18f
+          val ry = (((phase * 2.2f + i * 0.27f) % 1f) - 0.5f) * r * 1.4f
+          canvas.drawLine(rx, ry, rx - r * 0.05f, ry + r * 0.15f, strokePaint)
+        }
+      } else if (cond == WeatherConditionKind.SNOW) {
+        fillPaint.color = Color.argb(230, 255, 255, 255)
+        for (i in 0 until 10) {
+          val sx = -r * 0.65f + i * r * 0.14f
+          val sy = (((phase + i * 0.21f) % 1f) - 0.5f) * r * 1.4f
+          canvas.drawCircle(sx, sy, r * 0.028f, fillPaint)
+        }
       }
     }
     canvas.restore()
@@ -445,11 +450,11 @@ class CockpitDialDrawers(
     drawPfdCompassRibbon(canvas, compassRibbon, hdg, c)
 
     // Bottom QNH readout
-    val press = (weather?.surfacePressureHpa ?: 1013.2).roundToInt()
+    val pressStr = WeatherCodeMapper.formatPressureShort(weather?.surfacePressureHpa ?: 1013.2, settings.pressureUnit)
     monoPaint.color = c.accent
     monoPaint.textSize = h * 0.064f
     monoPaint.textAlign = Paint.Align.CENTER
-    canvas.drawText("QNH $press", cx, rect.bottom - h * 0.032f, monoPaint)
+    canvas.drawText("QNH $pressStr", cx, rect.bottom - h * 0.032f, monoPaint)
 
     drawOledGlassOverlay(canvas, rect, settings)
   }
@@ -650,28 +655,31 @@ class CockpitDialDrawers(
     }
     canvas.restore()
 
-    // Glowing 360° Sweep Radar Phosphor Sector
-    val sweepAngle = ((timeMillis % 4000L) / 4000f) * 360f
-    fillPaint.shader =
-      SweepGradient(
-        cx,
-        cy,
-        intArrayOf(
-          Color.TRANSPARENT,
-          Color.TRANSPARENT,
-          Color.argb(18, Color.red(c.primary), Color.green(c.primary), Color.blue(c.primary)),
-          Color.argb(95, Color.red(c.primary), Color.green(c.primary), Color.blue(c.primary)),
-        ),
-        floatArrayOf(0f, 0.80f, 0.94f, 1f),
-      )
-    canvas.save()
-    canvas.rotate(sweepAngle - 90f, cx, cy)
-    canvas.drawCircle(cx, cy, roseR, fillPaint)
-    fillPaint.shader = null
-    strokePaint.color = Color.argb(165, Color.red(c.primary), Color.green(c.primary), Color.blue(c.primary))
-    strokePaint.strokeWidth = 2f
-    canvas.drawLine(cx, cy, cx + roseR, cy, strokePaint)
-    canvas.restore()
+    // Glowing 360° Sweep Radar Phosphor Sector (configurable speed or OFF)
+    val cycleMs = settings.radarSweepSpeed.cycleMs
+    if (settings.radarSweepSpeed != RadarSweepSpeed.OFF && cycleMs > 0L) {
+      val sweepAngle = ((timeMillis % cycleMs) / cycleMs.toFloat()) * 360f
+      fillPaint.shader =
+        SweepGradient(
+          cx,
+          cy,
+          intArrayOf(
+            Color.TRANSPARENT,
+            Color.TRANSPARENT,
+            Color.argb(18, Color.red(c.primary), Color.green(c.primary), Color.blue(c.primary)),
+            Color.argb(95, Color.red(c.primary), Color.green(c.primary), Color.blue(c.primary)),
+          ),
+          floatArrayOf(0f, 0.80f, 0.94f, 1f),
+        )
+      canvas.save()
+      canvas.rotate(sweepAngle - 90f, cx, cy)
+      canvas.drawCircle(cx, cy, roseR, fillPaint)
+      fillPaint.shader = null
+      strokePaint.color = Color.argb(165, Color.red(c.primary), Color.green(c.primary), Color.blue(c.primary))
+      strokePaint.strokeWidth = 2f
+      canvas.drawLine(cx, cy, cx + roseR, cy, strokePaint)
+      canvas.restore()
+    }
 
     // Inner dashed range rings
     dashedPaint.color = Color.argb(130, 200, 224, 248)
@@ -988,9 +996,9 @@ class CockpitDialDrawers(
     monoPaint.color = Color.WHITE
     canvas.drawText("ATMOS", rect.left + w * 0.54f, rect.top + h * 0.13f, monoPaint)
 
-    val hpa = (weather?.surfacePressureHpa ?: 1013.2).roundToInt()
+    val pressShort = WeatherCodeMapper.formatPressureShort(weather?.surfacePressureHpa ?: 1013.2, settings.pressureUnit)
     monoPaint.color = c.secondary
-    canvas.drawText("QNH $hpa", rect.left + w * 0.54f, rect.top + h * 0.25f, monoPaint)
+    canvas.drawText("QNH $pressShort", rect.left + w * 0.54f, rect.top + h * 0.25f, monoPaint)
     monoPaint.color = c.primary
     canvas.drawText("CLD ${weather?.cloudCoverPercent ?: 15}%", rect.left + w * 0.54f, rect.top + h * 0.37f, monoPaint)
 
@@ -1048,7 +1056,8 @@ class CockpitDialDrawers(
 
     val tempStr = weather?.let { WeatherCodeMapper.formatTemp(it.temperatureC, settings.tempUnit) } ?: "--°"
     val humStr = weather?.let { "${it.humidityPercent}%" } ?: "--%"
-    val qnhStr = weather?.let { "${it.surfacePressureHpa.roundToInt()} hPa" } ?: "1013 hPa"
+    val qnhStr = weather?.let { WeatherCodeMapper.formatPressure(it.surfacePressureHpa, settings.pressureUnit) }
+      ?: WeatherCodeMapper.formatPressure(1013.2, settings.pressureUnit)
 
     monoPaint.textAlign = Paint.Align.LEFT
     monoPaint.color = Color.WHITE
@@ -1099,8 +1108,8 @@ class CockpitDialDrawers(
     val lon = weather?.longitude ?: settings.longitude
     monoPaint.color = Color.WHITE
     monoPaint.textSize = h * 0.122f
-    canvas.drawText(formatCoord(lat, "N", "S"), rect.left + w * 0.05f, rect.top + h * 0.355f, monoPaint)
-    canvas.drawText(formatCoord(lon, "E", "W"), rect.left + w * 0.05f, rect.top + h * 0.505f, monoPaint)
+    canvas.drawText(formatCoord(lat, "N", "S", settings.coordFormat), rect.left + w * 0.05f, rect.top + h * 0.355f, monoPaint)
+    canvas.drawText(formatCoord(lon, "E", "W", settings.coordFormat), rect.left + w * 0.05f, rect.top + h * 0.505f, monoPaint)
 
     val timeStr =
       if (settings.showStopwatchOnChrono) {
@@ -1165,13 +1174,34 @@ class CockpitDialDrawers(
     monoPaint.textSize = h * 0.112f
     canvas.drawText("${settings.tailSign.take(6)} -> $cityCode", rect.left + w * 0.06f, rect.top + h * 0.275f, monoPaint)
 
-    val sr = weather?.sunriseIso?.substringAfter('T')?.take(5) ?: "06:15"
-    val ss = weather?.sunsetIso?.substringAfter('T')?.take(5) ?: "17:45"
     monoPaint.color = Color.WHITE
-    monoPaint.textSize = h * 0.102f
-    canvas.drawText("SR    $sr", rect.left + w * 0.06f, rect.top + h * 0.42f, monoPaint)
-    canvas.drawText("SS    $ss", rect.left + w * 0.06f, rect.top + h * 0.545f, monoPaint)
-    canvas.drawText("BAT   ${telemetry.batteryPercent}%", rect.left + w * 0.06f, rect.top + h * 0.67f, monoPaint)
+    monoPaint.textSize = h * 0.100f
+    when (settings.fplnBottomMode) {
+      FplnBottomMode.SUN_BATTERY -> {
+        val sr = weather?.sunriseIso?.substringAfter('T')?.take(5) ?: "06:15"
+        val ss = weather?.sunsetIso?.substringAfter('T')?.take(5) ?: "17:45"
+        canvas.drawText("SR    $sr", rect.left + w * 0.06f, rect.top + h * 0.42f, monoPaint)
+        canvas.drawText("SS    $ss", rect.left + w * 0.06f, rect.top + h * 0.545f, monoPaint)
+        canvas.drawText("BAT   ${telemetry.batteryPercent}%", rect.left + w * 0.06f, rect.top + h * 0.67f, monoPaint)
+      }
+      FplnBottomMode.WIND_DEWPOINT -> {
+        val wStr = WeatherCodeMapper.formatWind(weather?.windSpeedKmh ?: 14.0, settings.windUnit)
+        val gStr = WeatherCodeMapper.formatWind(weather?.windGustsKmh ?: 20.0, settings.windUnit)
+        val dewC = (weather?.temperatureC ?: 24.0) - ((100 - (weather?.humidityPercent ?: 40)) / 5.0)
+        val dStr = WeatherCodeMapper.formatTemp(dewC, settings.tempUnit)
+        canvas.drawText("WND  $wStr", rect.left + w * 0.06f, rect.top + h * 0.42f, monoPaint)
+        canvas.drawText("GST  $gStr", rect.left + w * 0.06f, rect.top + h * 0.545f, monoPaint)
+        canvas.drawText("DEW  $dStr", rect.left + w * 0.06f, rect.top + h * 0.67f, monoPaint)
+      }
+      FplnBottomMode.AIRSPACE_METAR -> {
+        val qnhS = WeatherCodeMapper.formatPressureShort(weather?.surfacePressureHpa ?: 1013.2, settings.pressureUnit)
+        val cld = weather?.cloudCoverPercent ?: 15
+        val rain = weather?.precipProbPercent ?: 0
+        canvas.drawText("QNH   $qnhS", rect.left + w * 0.06f, rect.top + h * 0.42f, monoPaint)
+        canvas.drawText("CLD   $cld%", rect.left + w * 0.06f, rect.top + h * 0.545f, monoPaint)
+        canvas.drawText("RAIN  $rain%", rect.left + w * 0.06f, rect.top + h * 0.67f, monoPaint)
+      }
+    }
 
     // Daylight progress bar
     val dayBar = RectF(rect.left + w * 0.06f, rect.top + h * 0.715f, rect.right - w * 0.06f, rect.top + h * 0.745f)
@@ -1265,11 +1295,26 @@ class CockpitDialDrawers(
     }
   }
 
-  private fun formatCoord(value: Double, posChar: String, negChar: String): String {
+  private fun formatCoord(
+    value: Double,
+    posChar: String,
+    negChar: String,
+    format: CoordFormat,
+  ): String {
     val hemi = if (value >= 0) posChar else negChar
     val absV = abs(value)
-    val deg = absV.toInt()
-    val min = (absV - deg) * 60.0
-    return String.format(Locale.US, "%s  %02d°%04.1f'", hemi, deg, min)
+    return when (format) {
+      CoordFormat.DMS -> {
+        val deg = absV.toInt()
+        val min = (absV - deg) * 60.0
+        String.format(Locale.US, "%s  %02d°%04.1f'", hemi, deg, min)
+      }
+      CoordFormat.DECIMAL -> String.format(Locale.US, "%s  %07.4f°", hemi, absV)
+      CoordFormat.AVIATION_FIX -> {
+        val deg = absV.toInt()
+        val min = ((absV - deg) * 60.0).roundToInt().coerceIn(0, 59)
+        String.format(Locale.US, "%03d%02d%s", deg, min, hemi)
+      }
+    }
   }
 }

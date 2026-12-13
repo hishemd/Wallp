@@ -60,7 +60,7 @@ class CockpitWallpaperService : WallpaperService() {
         override fun run() {
           drawFrame()
           if (visible) {
-            handler.postDelayed(this, 50L)
+            handler.postDelayed(this, currentSettings.wallpaperFpsMode.frameDelayMs)
           }
         }
       }
@@ -158,7 +158,8 @@ class CockpitWallpaperService : WallpaperService() {
       val now = System.currentTimeMillis()
       val cachedAge = now - (currentWeather?.updatedAtMillis ?: 0L)
       val cooldownPassed = now - lastWeatherCheckMs > (if (force) 15_000L else 5 * 60 * 1000L)
-      if ((force || currentWeather == null || cachedAge > 30 * 60 * 1000L) && cooldownPassed) {
+      val maxAge = currentSettings.weatherRefreshInterval.intervalMs
+      if ((force || currentWeather == null || cachedAge > maxAge) && cooldownPassed) {
         lastWeatherCheckMs = now
         scope.launch {
           val coords =

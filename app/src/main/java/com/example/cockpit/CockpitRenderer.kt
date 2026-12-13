@@ -84,7 +84,8 @@ class CockpitRenderer(context: Context) {
         .rem(360)
         .toString()
         .padStart(3, '0')
-    val pressVal = (weather?.surfacePressureHpa ?: 1013.2).roundToInt().toString()
+    val pressVal =
+      WeatherCodeMapper.formatPressureShort(weather?.surfacePressureHpa ?: 1013.2, settings.pressureUnit)
     val tempVal =
       WeatherCodeMapper.convertTempValue(weather?.temperatureC ?: 24.0, settings.tempUnit)
         .roundToInt()
@@ -119,18 +120,20 @@ class CockpitRenderer(context: Context) {
     drawers.drawFplnScreen(canvas, layout.fplnRect, weather, telemetry, settings)
 
     // 5. Hardware Status Button LEDs (AP Gyro indicator & FD Night indicator)
-    ledGlowPaint.strokeWidth = 2.5f
-    ledGlowPaint.color =
-      if (settings.enableMotionSensors) Color.argb(110, 34, 229, 98)
-      else Color.argb(80, 250, 175, 24)
-    canvas.drawRoundRect(layout.apButtonsRect, 8f, 8f, ledGlowPaint)
+    if (settings.enableHardwareLeds) {
+      ledGlowPaint.strokeWidth = 2.5f
+      ledGlowPaint.color =
+        if (settings.enableMotionSensors) Color.argb(110, 34, 229, 98)
+        else Color.argb(80, 250, 175, 24)
+      canvas.drawRoundRect(layout.apButtonsRect, 8f, 8f, ledGlowPaint)
 
-    if (settings.panelLightSwitchOn || settings.lightingMode != LightingMode.DAY) {
-      ledGlowPaint.color = Color.argb(95, 46, 210, 255)
-      canvas.drawRoundRect(layout.fdButtonRect, 8f, 8f, ledGlowPaint)
+      if (settings.panelLightSwitchOn || settings.lightingMode != LightingMode.DAY) {
+        ledGlowPaint.color = Color.argb(95, 46, 210, 255)
+        canvas.drawRoundRect(layout.fdButtonRect, 8f, 8f, ledGlowPaint)
+      }
     }
 
-    // 6. Optional Lighting Mode atmospheric tint + subtle cinematic cockpit vignette
+    // 6. Optional Lighting Mode atmospheric tint + configurable cockpit vignette
     val tintColor =
       when (settings.lightingMode) {
         LightingMode.NIGHT_GREEN -> Color.argb(40, 16, 185, 80)
@@ -147,17 +150,20 @@ class CockpitRenderer(context: Context) {
     }
 
     // Subtle edge vignette around the full panel for theater depth
-    overlayPaint.shader =
-      RadialGradient(
-        layout.imageRect.centerX(),
-        layout.imageRect.centerY(),
-        layout.imageRect.height() * 0.65f,
-        intArrayOf(Color.TRANSPARENT, Color.argb(72, 0, 2, 6)),
-        floatArrayOf(0.62f, 1f),
-        Shader.TileMode.CLAMP,
-      )
-    canvas.drawRect(layout.imageRect, overlayPaint)
-    overlayPaint.shader = null
+    val vigAlpha = (settings.vignetteStrength.coerceIn(0f, 1f) * 130f).roundToInt()
+    if (vigAlpha > 2) {
+      overlayPaint.shader =
+        RadialGradient(
+          layout.imageRect.centerX(),
+          layout.imageRect.centerY(),
+          layout.imageRect.height() * 0.65f,
+          intArrayOf(Color.TRANSPARENT, Color.argb(vigAlpha, 0, 2, 6)),
+          floatArrayOf(0.58f, 1f),
+          Shader.TileMode.CLAMP,
+        )
+      canvas.drawRect(layout.imageRect, overlayPaint)
+      overlayPaint.shader = null
+    }
 
     canvas.restore()
   }
